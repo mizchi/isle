@@ -46,7 +46,7 @@
     {
       "code": "U_LAYOUT_FLEX",
       "severity": "unknown",
-      "message": "flex-basis: auto with an auto width uses the content size; give a px width or basis",
+      "message": ".text: its content has text without a max-content width (.text; give it a maxInlineSize contract); its content width is not known (give it a px width or flex-basis)",
       "box": ".text",
       "path": "Card/0",
       "source": {

@@ -46,7 +46,7 @@
     {
       "code": "U_LAYOUT_PSEUDO",
       "severity": "unknown",
-      "message": ".text::before generates a box outside a grid or flex container (or text); generated content there is not modeled",
+      "message": ".text::before generates text that may change the layout (only text in a px-sized leaf, or included in the leaf's measured text, is modeled)",
       "box": ".text",
       "path": "Card/0",
       "source": {
@@ -236,13 +236,7 @@
             "height": "600"
           }
         ],
-        "constraints": [
-          {
-            "coefficient": "1",
-            "constant": "0",
-            "strict": false
-          }
-        ]
+        "constraints": []
       },
       "available": {
         "coefficient": "1",
@@ -274,6 +268,15 @@
         "text"
       ],
       "owner": "Card"
+    }
+  ],
+  "generatedText": [
+    {
+      "path": "Card/0",
+      "box": ".text",
+      "selector": ".text",
+      "kind": "before",
+      "text": "*"
     }
   ]
 }

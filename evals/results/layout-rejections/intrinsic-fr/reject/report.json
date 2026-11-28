@@ -46,7 +46,7 @@
     {
       "code": "U_LAYOUT_GEOMETRY",
       "severity": "unknown",
-      "message": "Unsupported CSS pixel length: 1fr",
+      "message": "Unsupported CSS pixel length: minmax(min-content,1fr)",
       "box": ".card",
       "path": "Card",
       "source": {

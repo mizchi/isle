@@ -89,13 +89,7 @@
             "height": "600"
           }
         ],
-        "constraints": [
-          {
-            "coefficient": "1",
-            "constant": "0",
-            "strict": false
-          }
-        ]
+        "constraints": []
       },
       "witness": {
         "viewport": 660,
@@ -367,13 +361,7 @@
             "height": "600"
           }
         ],
-        "constraints": [
-          {
-            "coefficient": "1",
-            "constant": "0",
-            "strict": false
-          }
-        ]
+        "constraints": []
       }
     },
     {
@@ -416,13 +404,7 @@
             "height": "600"
           }
         ],
-        "constraints": [
-          {
-            "coefficient": "1",
-            "constant": "0",
-            "strict": false
-          }
-        ]
+        "constraints": []
       }
     }
   ],
@@ -519,13 +501,7 @@
             "height": "600"
           }
         ],
-        "constraints": [
-          {
-            "coefficient": "1",
-            "constant": "0",
-            "strict": false
-          }
-        ]
+        "constraints": []
       },
       "available": {
         "coefficient": "1",
@@ -577,13 +553,7 @@
             "height": "600"
           }
         ],
-        "constraints": [
-          {
-            "coefficient": "1",
-            "constant": "0",
-            "strict": false
-          }
-        ]
+        "constraints": []
       },
       "available": {
         "coefficient": "0",
@@ -635,13 +605,7 @@
             "height": "600"
           }
         ],
-        "constraints": [
-          {
-            "coefficient": "1",
-            "constant": "0",
-            "strict": false
-          }
-        ]
+        "constraints": []
       },
       "available": {
         "coefficient": "1",
@@ -693,13 +657,7 @@
             "height": "600"
           }
         ],
-        "constraints": [
-          {
-            "coefficient": "1",
-            "constant": "0",
-            "strict": false
-          }
-        ]
+        "constraints": []
       },
       "available": {
         "coefficient": "0",
@@ -751,13 +709,7 @@
             "height": "600"
           }
         ],
-        "constraints": [
-          {
-            "coefficient": "1",
-            "constant": "0",
-            "strict": false
-          }
-        ]
+        "constraints": []
       },
       "available": {
         "coefficient": "1",
@@ -809,13 +761,7 @@
             "height": "600"
           }
         ],
-        "constraints": [
-          {
-            "coefficient": "1",
-            "constant": "0",
-            "strict": false
-          }
-        ]
+        "constraints": []
       },
       "available": {
         "coefficient": "1",
@@ -867,13 +813,7 @@
             "height": "600"
           }
         ],
-        "constraints": [
-          {
-            "coefficient": "1",
-            "constant": "0",
-            "strict": false
-          }
-        ]
+        "constraints": []
       },
       "available": {
         "coefficient": "0",
@@ -925,13 +865,7 @@
             "height": "600"
           }
         ],
-        "constraints": [
-          {
-            "coefficient": "1",
-            "constant": "0",
-            "strict": false
-          }
-        ]
+        "constraints": []
       },
       "available": {
         "coefficient": "0",
@@ -983,13 +917,7 @@
             "height": "600"
           }
         ],
-        "constraints": [
-          {
-            "coefficient": "1",
-            "constant": "0",
-            "strict": false
-          }
-        ]
+        "constraints": []
       },
       "available": {
         "coefficient": "0",
@@ -1041,13 +969,7 @@
             "height": "600"
           }
         ],
-        "constraints": [
-          {
-            "coefficient": "1",
-            "constant": "0",
-            "strict": false
-          }
-        ]
+        "constraints": []
       },
       "available": {
         "coefficient": "1",
@@ -1099,13 +1021,7 @@
             "height": "600"
           }
         ],
-        "constraints": [
-          {
-            "coefficient": "1",
-            "constant": "0",
-            "strict": false
-          }
-        ]
+        "constraints": []
       },
       "available": {
         "coefficient": "0",
@@ -1124,6 +1040,9 @@
       "box": ".text",
       "path": "Card/0",
       "position": "static",
+      "display": "block",
+      "float": "none",
+      "alignContent": "normal",
       "rect": {
         "inlineStart": {
           "coefficient": "0",
@@ -1216,19 +1135,16 @@
             "height": "600"
           }
         ],
-        "constraints": [
-          {
-            "coefficient": "1",
-            "constant": "0",
-            "strict": false
-          }
-        ]
+        "constraints": []
       }
     },
     {
       "box": ".card",
       "path": "Card",
       "position": "static",
+      "display": "grid",
+      "float": "none",
+      "alignContent": "normal",
       "rect": {
         "inlineStart": {
           "coefficient": "0",
@@ -1322,13 +1238,7 @@
             "height": "600"
           }
         ],
-        "constraints": [
-          {
-            "coefficient": "1",
-            "constant": "0",
-            "strict": false
-          }
-        ]
+        "constraints": []
       }
     }
   ],
@@ -1350,6 +1260,81 @@
         "text"
       ],
       "owner": "Card"
+    }
+  ],
+  "layoutWarnings": [
+    {
+      "code": "W_LAYOUT_LINE_HEIGHT_FIXED",
+      "severity": "warning",
+      "box": ".text",
+      "path": "Card/0",
+      "lineHeight": "24px",
+      "fontSize": "medium",
+      "message": ".text has line-height: 24px but font-size: medium, which follows the user's default font size: with a larger default the text grows and the lines do not, so wrapped lines overlap. Use a unitless line-height (e.g. 1.5)",
+      "range": {
+        "min": 320,
+        "max": 1000,
+        "minInclusive": true,
+        "maxInclusive": true,
+        "minExact": "320",
+        "maxExact": "1000"
+      },
+      "heightRange": {
+        "min": 200,
+        "max": 600,
+        "minInclusive": true,
+        "maxInclusive": true,
+        "minExact": "200",
+        "maxExact": "600"
+      },
+      "region": {
+        "vertices": [
+          {
+            "width": "320",
+            "height": "200"
+          },
+          {
+            "width": "1000",
+            "height": "200"
+          },
+          {
+            "width": "1000",
+            "height": "600"
+          },
+          {
+            "width": "320",
+            "height": "600"
+          }
+        ],
+        "constraints": []
+      }
+    },
+    {
+      "code": "W_LAYOUT_CONTENT_BOX_FULL",
+      "severity": "warning",
+      "box": ".text",
+      "path": "Card/0",
+      "properties": [
+        "padding-left",
+        "padding-right"
+      ],
+      "message": ".text is width: 100% with box-sizing: content-box, so its padding-left, padding-right come on top of the container's width and it overflows. Use box-sizing: border-box (or width: auto in a grid or flex parent)",
+      "range": {
+        "min": 320,
+        "max": 1000,
+        "minInclusive": true,
+        "maxInclusive": true,
+        "minExact": "320",
+        "maxExact": "1000"
+      },
+      "heightRange": {
+        "min": 200,
+        "max": 600,
+        "minInclusive": true,
+        "maxInclusive": true,
+        "minExact": "200",
+        "maxExact": "600"
+      }
     }
   ]
 }

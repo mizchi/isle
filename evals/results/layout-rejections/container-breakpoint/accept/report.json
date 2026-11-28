@@ -643,6 +643,9 @@
       "box": ".a",
       "path": "Panel/0/0",
       "position": "static",
+      "display": "block",
+      "float": "none",
+      "alignContent": "normal",
       "boxSizing": "border-box",
       "boxSizingSource": {
         "file": "/home/user/isle/evals/results/layout-rejections/container-breakpoint/accept/app.css",
@@ -679,6 +682,9 @@
       "box": ".b",
       "path": "Panel/0/1",
       "position": "static",
+      "display": "block",
+      "float": "none",
+      "alignContent": "normal",
       "boxSizing": "border-box",
       "boxSizingSource": {
         "file": "/home/user/isle/evals/results/layout-rejections/container-breakpoint/accept/app.css",
@@ -715,6 +721,9 @@
       "box": ".panel",
       "path": "Panel/0",
       "position": "static",
+      "display": "grid",
+      "float": "none",
+      "alignContent": "normal",
       "boxSizing": "border-box",
       "boxSizingSource": {
         "file": "/home/user/isle/evals/results/layout-rejections/container-breakpoint/accept/app.css",
@@ -751,6 +760,9 @@
       "box": ".shell",
       "path": "Panel",
       "position": "static",
+      "display": "grid",
+      "float": "none",
+      "alignContent": "normal",
       "boxSizing": "border-box",
       "boxSizingSource": {
         "file": "/home/user/isle/evals/results/layout-rejections/container-breakpoint/accept/app.css",
@@ -787,6 +799,9 @@
       "box": ".a",
       "path": "Panel/0/0",
       "position": "static",
+      "display": "block",
+      "float": "none",
+      "alignContent": "normal",
       "boxSizing": "border-box",
       "boxSizingSource": {
         "file": "/home/user/isle/evals/results/layout-rejections/container-breakpoint/accept/app.css",
@@ -823,6 +838,9 @@
       "box": ".b",
       "path": "Panel/0/1",
       "position": "static",
+      "display": "block",
+      "float": "none",
+      "alignContent": "normal",
       "boxSizing": "border-box",
       "boxSizingSource": {
         "file": "/home/user/isle/evals/results/layout-rejections/container-breakpoint/accept/app.css",
@@ -859,6 +877,9 @@
       "box": ".panel",
       "path": "Panel/0",
       "position": "static",
+      "display": "grid",
+      "float": "none",
+      "alignContent": "normal",
       "boxSizing": "border-box",
       "boxSizingSource": {
         "file": "/home/user/isle/evals/results/layout-rejections/container-breakpoint/accept/app.css",
@@ -895,6 +916,9 @@
       "box": ".shell",
       "path": "Panel",
       "position": "static",
+      "display": "grid",
+      "float": "none",
+      "alignContent": "normal",
       "boxSizing": "border-box",
       "boxSizingSource": {
         "file": "/home/user/isle/evals/results/layout-rejections/container-breakpoint/accept/app.css",

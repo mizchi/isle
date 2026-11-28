@@ -60,13 +60,7 @@
                   "height": "600"
                 }
               ],
-              "constraints": [
-                {
-                  "coefficient": "1",
-                  "constant": "0",
-                  "strict": false
-                }
-              ]
+              "constraints": []
             }
           }
         ],
@@ -115,13 +109,7 @@
                 "height": "600"
               }
             ],
-            "constraints": [
-              {
-                "coefficient": "1",
-                "constant": "0",
-                "strict": false
-              }
-            ]
+            "constraints": []
           }
         }
       },
@@ -147,7 +135,7 @@
           {
             "code": "U_LAYOUT_FLEX",
             "severity": "unknown",
-            "message": "flex-basis: auto with an auto width uses the content size; give a px width or basis",
+            "message": ".text: its content has text without a max-content width (.text; give it a maxInlineSize contract); its content width is not known (give it a px width or flex-basis)",
             "box": ".text",
             "path": "Card/0",
             "source": {
@@ -159,7 +147,7 @@
         "matched": {
           "code": "U_LAYOUT_FLEX",
           "severity": "unknown",
-          "message": "flex-basis: auto with an auto width uses the content size; give a px width or basis",
+          "message": ".text: its content has text without a max-content width (.text; give it a maxInlineSize contract); its content width is not known (give it a px width or flex-basis)",
           "box": ".text",
           "path": "Card/0",
           "source": {
@@ -235,13 +223,7 @@
                   "height": "600"
                 }
               ],
-              "constraints": [
-                {
-                  "coefficient": "1",
-                  "constant": "0",
-                  "strict": false
-                }
-              ]
+              "constraints": []
             },
             "witness": {
               "viewport": 660,
@@ -432,13 +414,7 @@
                 "height": "600"
               }
             ],
-            "constraints": [
-              {
-                "coefficient": "1",
-                "constant": "0",
-                "strict": false
-              }
-            ]
+            "constraints": []
           },
           "witness": {
             "viewport": 660,
@@ -650,13 +626,7 @@
                   "height": "600"
                 }
               ],
-              "constraints": [
-                {
-                  "coefficient": "1",
-                  "constant": "0",
-                  "strict": false
-                }
-              ]
+              "constraints": []
             },
             "witness": {
               "viewport": 660,
@@ -822,13 +792,7 @@
                   "height": "600"
                 }
               ],
-              "constraints": [
-                {
-                  "coefficient": "1",
-                  "constant": "0",
-                  "strict": false
-                }
-              ]
+              "constraints": []
             },
             "witness": {
               "viewport": 660,
@@ -886,13 +850,7 @@
                 "height": "600"
               }
             ],
-            "constraints": [
-              {
-                "coefficient": "1",
-                "constant": "0",
-                "strict": false
-              }
-            ]
+            "constraints": []
           },
           "witness": {
             "viewport": 660,
@@ -1077,13 +1035,7 @@
                   "height": "600"
                 }
               ],
-              "constraints": [
-                {
-                  "coefficient": "1",
-                  "constant": "0",
-                  "strict": false
-                }
-              ]
+              "constraints": []
             }
           }
         ],
@@ -1132,13 +1084,7 @@
                 "height": "600"
               }
             ],
-            "constraints": [
-              {
-                "coefficient": "1",
-                "constant": "0",
-                "strict": false
-              }
-            ]
+            "constraints": []
           }
         }
       },
@@ -1644,7 +1590,7 @@
     {
       "id": "intrinsic-fr",
       "title": "未対応の intrinsic minimum",
-      "note": "対応版は minmax(0,1fr)。一般の1frと常に同じ意味だとは仮定しない。",
+      "note": "対応版は minmax(0,1fr)。min-content を最小にする track は内容寸法を仮定しない(1fr は宣言した最小幅から解ける)。",
       "pass": true,
       "expected": {
         "status": "unknown",
@@ -1657,7 +1603,7 @@
           {
             "code": "U_LAYOUT_GEOMETRY",
             "severity": "unknown",
-            "message": "Unsupported CSS pixel length: 1fr",
+            "message": "Unsupported CSS pixel length: minmax(min-content,1fr)",
             "box": ".card",
             "path": "Card",
             "source": {
@@ -1669,7 +1615,7 @@
         "matched": {
           "code": "U_LAYOUT_GEOMETRY",
           "severity": "unknown",
-          "message": "Unsupported CSS pixel length: 1fr",
+          "message": "Unsupported CSS pixel length: minmax(min-content,1fr)",
           "box": ".card",
           "path": "Card",
           "source": {
@@ -1794,7 +1740,7 @@
           {
             "code": "U_LAYOUT_PSEUDO",
             "severity": "unknown",
-            "message": ".text::before generates a box outside a grid or flex container (or text); generated content there is not modeled",
+            "message": ".text::before generates text that may change the layout (only text in a px-sized leaf, or included in the leaf's measured text, is modeled)",
             "box": ".text",
             "path": "Card/0",
             "source": {
@@ -1806,7 +1752,7 @@
         "matched": {
           "code": "U_LAYOUT_PSEUDO",
           "severity": "unknown",
-          "message": ".text::before generates a box outside a grid or flex container (or text); generated content there is not modeled",
+          "message": ".text::before generates text that may change the layout (only text in a px-sized leaf, or included in the leaf's measured text, is modeled)",
           "box": ".text",
           "path": "Card/0",
           "source": {
@@ -1863,7 +1809,7 @@
     {
       "id": "revert-layer",
       "title": "layer rollback の未対応",
-      "note": "この例の意図する値を明示する。revert-layer 一般の意味保存変換ではない。",
+      "note": "この例の意図する値を明示する。!important の revert-layer は重要度ごとに巻き戻す層が変わり、扱わない(important でない revert-layer は解析できる)。",
       "pass": true,
       "expected": {
         "status": "unknown",
@@ -1876,20 +1822,24 @@
           {
             "code": "U_LAYOUT_CSS",
             "severity": "unknown",
-            "message": "revert-layer is outside this subset",
-            "css": {
-              "file": "/home/user/isle/evals/results/layout-rejections/revert-layer/reject/app.css",
-              "line": 2
+            "message": "box-sizing: revert-layer !important is not modeled",
+            "box": ".text",
+            "path": "Card/0",
+            "source": {
+              "start": 38,
+              "end": 40
             }
           }
         ],
         "matched": {
           "code": "U_LAYOUT_CSS",
           "severity": "unknown",
-          "message": "revert-layer is outside this subset",
-          "css": {
-            "file": "/home/user/isle/evals/results/layout-rejections/revert-layer/reject/app.css",
-            "line": 2
+          "message": "box-sizing: revert-layer !important is not modeled",
+          "box": ".text",
+          "path": "Card/0",
+          "source": {
+            "start": 38,
+            "end": 40
           }
         }
       },

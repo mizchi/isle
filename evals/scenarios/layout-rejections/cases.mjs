@@ -76,9 +76,9 @@ export const cases = [
   },
   {
     id: 'intrinsic-fr', title: '未対応の intrinsic minimum',
-    reject: cardExample('.card {grid-template-columns:1fr;}'), accept: cardExample(),
+    reject: cardExample('.card {grid-template-columns:minmax(min-content,1fr);}'), accept: cardExample(),
     expected: expected('unknown', 'U_LAYOUT_GEOMETRY'),
-    note: '対応版は minmax(0,1fr)。一般の1frと常に同じ意味だとは仮定しない。',
+    note: '対応版は minmax(0,1fr)。min-content を最小にする track は内容寸法を仮定しない(1fr は宣言した最小幅から解ける)。',
   },
   {
     id: 'css-variable', title: '値域不明の CSS variable',
@@ -112,10 +112,10 @@ export const cases = [
   },
   {
     id: 'revert-layer', title: 'layer rollback の未対応',
-    reject: cardExample('.text {box-sizing:revert-layer;}'),
+    reject: cardExample('.text {box-sizing:revert-layer !important;}'),
     accept: cardExample('.text {box-sizing:border-box;}'),
     expected: expected('unknown', 'U_LAYOUT_CSS'),
-    note: 'この例の意図する値を明示する。revert-layer 一般の意味保存変換ではない。',
+    note: 'この例の意図する値を明示する。!important の revert-layer は重要度ごとに巻き戻す層が変わり、扱わない(important でない revert-layer は解析できる)。',
   },
   {
     id: 'missing-auto-height', title: '自動高さの契約不足',

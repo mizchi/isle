@@ -876,6 +876,9 @@
       "box": ".a",
       "path": "Panel/0/0",
       "position": "static",
+      "display": "block",
+      "float": "none",
+      "alignContent": "normal",
       "boxSizing": "border-box",
       "boxSizingSource": {
         "file": "/home/user/isle/evals/results/layout-rejections/container-breakpoint/reject/app.css",
@@ -912,6 +915,9 @@
       "box": ".b",
       "path": "Panel/0/1",
       "position": "static",
+      "display": "block",
+      "float": "none",
+      "alignContent": "normal",
       "boxSizing": "border-box",
       "boxSizingSource": {
         "file": "/home/user/isle/evals/results/layout-rejections/container-breakpoint/reject/app.css",
@@ -948,6 +954,9 @@
       "box": ".panel",
       "path": "Panel/0",
       "position": "static",
+      "display": "grid",
+      "float": "none",
+      "alignContent": "normal",
       "boxSizing": "border-box",
       "boxSizingSource": {
         "file": "/home/user/isle/evals/results/layout-rejections/container-breakpoint/reject/app.css",
@@ -984,6 +993,9 @@
       "box": ".shell",
       "path": "Panel",
       "position": "static",
+      "display": "grid",
+      "float": "none",
+      "alignContent": "normal",
       "boxSizing": "border-box",
       "boxSizingSource": {
         "file": "/home/user/isle/evals/results/layout-rejections/container-breakpoint/reject/app.css",
@@ -1020,6 +1032,9 @@
       "box": ".a",
       "path": "Panel/0/0",
       "position": "static",
+      "display": "block",
+      "float": "none",
+      "alignContent": "normal",
       "boxSizing": "border-box",
       "boxSizingSource": {
         "file": "/home/user/isle/evals/results/layout-rejections/container-breakpoint/reject/app.css",
@@ -1056,6 +1071,9 @@
       "box": ".b",
       "path": "Panel/0/1",
       "position": "static",
+      "display": "block",
+      "float": "none",
+      "alignContent": "normal",
       "boxSizing": "border-box",
       "boxSizingSource": {
         "file": "/home/user/isle/evals/results/layout-rejections/container-breakpoint/reject/app.css",
@@ -1092,6 +1110,9 @@
       "box": ".panel",
       "path": "Panel/0",
       "position": "static",
+      "display": "grid",
+      "float": "none",
+      "alignContent": "normal",
       "boxSizing": "border-box",
       "boxSizingSource": {
         "file": "/home/user/isle/evals/results/layout-rejections/container-breakpoint/reject/app.css",
@@ -1128,6 +1149,9 @@
       "box": ".shell",
       "path": "Panel",
       "position": "static",
+      "display": "grid",
+      "float": "none",
+      "alignContent": "normal",
       "boxSizing": "border-box",
       "boxSizingSource": {
         "file": "/home/user/isle/evals/results/layout-rejections/container-breakpoint/reject/app.css",
@@ -1228,6 +1252,23 @@
         "b"
       ],
       "owner": "Panel"
+    }
+  ],
+  "layoutWarnings": [
+    {
+      "code": "W_LAYOUT_LONG_WORD",
+      "severity": "warning",
+      "box": ".b",
+      "path": "Panel/0/1",
+      "message": ".b wraps only between words (overflow-wrap: normal), and its longest word is wider than the box: it sticks out. Use overflow-wrap: anywhere (or break-word) for URLs and long words",
+      "range": {
+        "min": 632,
+        "max": 648,
+        "minInclusive": true,
+        "maxInclusive": false,
+        "minExact": "632",
+        "maxExact": "648"
+      }
     }
   ]
 }

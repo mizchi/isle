@@ -57,7 +57,7 @@ wrap:anywhere の契約を保ち、CSS を一致させる。
 
 ## 未対応の intrinsic minimum
 
-対応版は minmax(0,1fr)。一般の1frと常に同じ意味だとは仮定しない。
+対応版は minmax(0,1fr)。min-content を最小にする track は内容寸法を仮定しない(1fr は宣言した最小幅から解ける)。
 
 入力: [source](intrinsic-fr/reject/app.isle)、[設定](intrinsic-fr/reject/layout.json)。対応版: [source](intrinsic-fr/accept/app.isle)、[設定](intrinsic-fr/accept/layout.json)。
 
@@ -87,7 +87,7 @@ CSS を変えず、実在する html/body の祖先情報を補う。ShadowRoot 
 
 ## layer rollback の未対応
 
-この例の意図する値を明示する。revert-layer 一般の意味保存変換ではない。
+この例の意図する値を明示する。!important の revert-layer は重要度ごとに巻き戻す層が変わり、扱わない(important でない revert-layer は解析できる)。
 
 入力: [source](revert-layer/reject/app.isle)、[設定](revert-layer/reject/layout.json)。対応版: [source](revert-layer/accept/app.isle)、[設定](revert-layer/accept/layout.json)。
 
