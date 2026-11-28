@@ -7,3 +7,4 @@ minimumReleaseAgeExclude:
   - '@mizchi/vlmkit@0.24.0'
   - miniflare@5.20261103.0-beta
   - wrangler@4.157.0
+  - veriss@0.1.0

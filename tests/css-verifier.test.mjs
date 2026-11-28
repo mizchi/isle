@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {analyzeLayout} from '@mizchi/veriss/src/index.mjs';
+import {analyzeLayout} from 'veriss/src/index.mjs';
 import {compile, requireIR} from '../lib/compiler.mjs';
 import {analyzeLayout as analyzeIsle} from '../lib/layout.mjs';
 

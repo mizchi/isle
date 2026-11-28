@@ -25,4 +25,4 @@ test('the JSON report is unchanged apart from the added explanation field', () =
   assert.equal(verified.status, 'verified');
 });
 
-// The summary's own formatting (bounded explanations, CSS strings as text) is tested in @mizchi/veriss (test/summary.test.mjs).
+// The summary's own formatting (bounded explanations, CSS strings as text) is tested in veriss (test/summary.test.mjs).

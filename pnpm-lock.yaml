@@ -166,9 +166,6 @@ importers:
 
   .:
     dependencies:
-      '@mizchi/veriss':
-        specifier: github:mizchi/veriss#5ea53a8d0e4eeff8b1dcbc5efa136b92d3a7cfb7&path:packages/veriss
-        version: https://codeload.github.com/mizchi/veriss/tar.gz/5ea53a8d0e4eeff8b1dcbc5efa136b92d3a7cfb7#path:packages/veriss
       css-tree:
         specifier: 3.2.1
         version: 3.2.1
@@ -178,13 +175,16 @@ importers:
       postcss:
         specifier: 8.5.32
         version: 8.5.32
+      veriss:
+        specifier: ^0.1.0
+        version: 0.1.0
       z3-solver:
         specifier: 5.3.3
         version: 5.3.3
     devDependencies:
       '@mizchi/veriss-adapter-core':
-        specifier: github:mizchi/veriss#5ea53a8d0e4eeff8b1dcbc5efa136b92d3a7cfb7&path:packages/adapter-core
-        version: https://codeload.github.com/mizchi/veriss/tar.gz/5ea53a8d0e4eeff8b1dcbc5efa136b92d3a7cfb7#path:packages/adapter-core(@mizchi/veriss@https://codeload.github.com/mizchi/veriss/tar.gz/5ea53a8d0e4eeff8b1dcbc5efa136b92d3a7cfb7#path:packages/veriss)
+        specifier: github:mizchi/veriss#5ccdcaf7a2a768f5eadc0e82e1c44b138bf247b2&path:packages/adapter-core
+        version: https://codeload.github.com/mizchi/veriss/tar.gz/5ccdcaf7a2a768f5eadc0e82e1c44b138bf247b2#path:packages/adapter-core(veriss@0.1.0)
       '@mizchi/vlmkit':
         specifier: 0.24.0
         version: 0.24.0(@playwright/test@1.64.1)(playwright@1.64.1)
@@ -747,16 +747,11 @@ packages:
   '@jridgewell/trace-mapping@0.3.9':
     resolution: {integrity: sha512-3Belt6tdc8bPgAtbcmdtNJlirVoTmEb5e2gC94PnkwEW9jI6CAHUeoG85tjWP5WquqfavoMtMwiG4P926ZKKuQ==}
 
-  '@mizchi/veriss-adapter-core@https://codeload.github.com/mizchi/veriss/tar.gz/5ea53a8d0e4eeff8b1dcbc5efa136b92d3a7cfb7#path:packages/adapter-core':
-    resolution: {gitHosted: true, integrity: sha512-EbfgOcBwYN8vR8Ygye16gz3r5FlwLS8eTeJ7U/ym5oUfFT5u4WeVLqTPq0EuUcQSuXTqFao3WPoSoAH0ncEBfQ==, path: packages/adapter-core, tarball: https://codeload.github.com/mizchi/veriss/tar.gz/5ea53a8d0e4eeff8b1dcbc5efa136b92d3a7cfb7}
+  '@mizchi/veriss-adapter-core@https://codeload.github.com/mizchi/veriss/tar.gz/5ccdcaf7a2a768f5eadc0e82e1c44b138bf247b2#path:packages/adapter-core':
+    resolution: {gitHosted: true, integrity: sha512-MhpL1fKMyUi6UMbBzGqK4xsUaL9zC2rmPJOgf3k1+uXsNjnHKfoSRNzPTN6GcFWTBOU5i7zW/MHKDSflp/MkDA==, path: packages/adapter-core, tarball: https://codeload.github.com/mizchi/veriss/tar.gz/5ccdcaf7a2a768f5eadc0e82e1c44b138bf247b2}
     version: 0.0.1
     peerDependencies:
-      '@mizchi/veriss': '*'
-
-  '@mizchi/veriss@https://codeload.github.com/mizchi/veriss/tar.gz/5ea53a8d0e4eeff8b1dcbc5efa136b92d3a7cfb7#path:packages/veriss':
-    resolution: {gitHosted: true, integrity: sha512-EbfgOcBwYN8vR8Ygye16gz3r5FlwLS8eTeJ7U/ym5oUfFT5u4WeVLqTPq0EuUcQSuXTqFao3WPoSoAH0ncEBfQ==, path: packages/veriss, tarball: https://codeload.github.com/mizchi/veriss/tar.gz/5ea53a8d0e4eeff8b1dcbc5efa136b92d3a7cfb7}
-    version: 0.0.1
-    engines: {node: '>=24'}
+      veriss: '*'
 
   '@mizchi/vlmkit@0.24.0':
     resolution: {integrity: sha512-yFz/2ipB+OOMkrreQLJUMJwHzV1GoKh5OKIBRjPsZd8S12g4DaAm4qmH/pcP8fD0qfEoQTKg5ylBL7Bb7D4B0Q==}
@@ -1950,6 +1945,10 @@ packages:
     peerDependencies:
       browserslist: '>= 4.21.0'
 
+  veriss@0.1.0:
+    resolution: {integrity: sha512-q1zLdj1bD1EnFOAnlp3dfCZts3ZsJOjYasvJD4/lrmBQTFxSf312phUkywYoLl/pQDFQYLMQipf72pp7alI8hw==}
+    engines: {node: '>=24'}
+
   vite-prerender-plugin@0.5.14:
     resolution: {integrity: sha512-X2w9AS1OhwEUec9HSryGAmEnEQJGhW6eFoiCVJv8BfOTVpM8SOjk75cEw/IC28APDHZudeIRbP8Sp7wfABq+Aw==}
     peerDependencies:
@@ -2486,17 +2485,11 @@ snapshots:
       '@jridgewell/resolve-uri': 3.1.2
       '@jridgewell/sourcemap-codec': 1.6.0
 
-  '@mizchi/veriss-adapter-core@https://codeload.github.com/mizchi/veriss/tar.gz/5ea53a8d0e4eeff8b1dcbc5efa136b92d3a7cfb7#path:packages/adapter-core(@mizchi/veriss@https://codeload.github.com/mizchi/veriss/tar.gz/5ea53a8d0e4eeff8b1dcbc5efa136b92d3a7cfb7#path:packages/veriss)':
+  '@mizchi/veriss-adapter-core@https://codeload.github.com/mizchi/veriss/tar.gz/5ccdcaf7a2a768f5eadc0e82e1c44b138bf247b2#path:packages/adapter-core(veriss@0.1.0)':
     dependencies:
-      '@mizchi/veriss': https://codeload.github.com/mizchi/veriss/tar.gz/5ea53a8d0e4eeff8b1dcbc5efa136b92d3a7cfb7#path:packages/veriss
-      parse5: 8.0.1
-
-  '@mizchi/veriss@https://codeload.github.com/mizchi/veriss/tar.gz/5ea53a8d0e4eeff8b1dcbc5efa136b92d3a7cfb7#path:packages/veriss':
-    dependencies:
-      css-tree: 3.2.1
       parse5: 8.0.1
       postcss: 8.5.32
-      z3-solver: 5.3.3
+      veriss: 0.1.0
 
   '@mizchi/vlmkit@0.24.0(@playwright/test@1.64.1)(playwright@1.64.1)':
     dependencies:
@@ -3444,6 +3437,13 @@ snapshots:
       browserslist: 4.29.5
       escalade: 3.2.0
       picocolors: 1.1.1
+
+  veriss@0.1.0:
+    dependencies:
+      css-tree: 3.2.1
+      parse5: 8.0.1
+      postcss: 8.5.32
+      z3-solver: 5.3.3
 
   vite-prerender-plugin@0.5.14(vite@8.3.5(@types/node@26.6.6)(esbuild@0.28.2)):
     dependencies:

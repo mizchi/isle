@@ -33,7 +33,7 @@ test('a packed npm consumer builds the exact README app without MoonBit on PATH'
       assert.ok((await readFile(join(app, 'node_modules/@isle/prototype', entry.types), 'utf8')).length, 'Every public type entry must be included in the archive');
     }
     for (const name of Object.keys({ ...metadata.dependencies, ...metadata.peerDependencies })) {
-      await mkdir(dirname(join(app, `node_modules/${name}`)), { recursive: true }); // a scoped name (@mizchi/veriss)
+      await mkdir(dirname(join(app, `node_modules/${name}`)), { recursive: true }); // a scoped name (@mizchi/veriss-adapter-core)
       await symlink(fileURLToPath(new URL(`../node_modules/${name}`, import.meta.url)), join(app, `node_modules/${name}`), 'dir');
     }
     await writeFile(join(app, 'package.json'), '{"name":"consumer-app","private":true,"type":"module"}');

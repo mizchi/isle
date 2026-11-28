@@ -1,1 +1,1 @@
-export * from '@mizchi/veriss/src/transitions.mjs';
+export * from 'veriss/src/transitions.mjs';

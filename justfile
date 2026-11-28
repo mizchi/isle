@@ -3,7 +3,7 @@ set shell := ["bash", "-eu", "-o", "pipefail", "-c"]
 default:
     @just --list
 
-# The CSS verifier is mizchi/veriss (@mizchi/veriss, a git dependency): its own tests, text metrics and oracle live
+# The CSS verifier is mizchi/veriss (npm `veriss`): its own tests, text metrics and oracle live
 # there. Here: the Isle adapter layer's parity with the core (lib/layout) and the CLI text-metric examples.
 css-verifier-check: check-types
     node --test tests/css-verifier.test.mjs tests/css-transitions.test.mjs tests/layout-explanations.test.mjs

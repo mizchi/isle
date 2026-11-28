@@ -1,4 +1,4 @@
-// Font-derived text contracts through the isle CLI (the measurement itself is tested in @mizchi/veriss).
+// Font-derived text contracts through the isle CLI (the measurement itself is tested in veriss).
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {spawnSync} from 'node:child_process';
@@ -6,7 +6,7 @@ import {readFile, writeFile, mkdtemp, rm, copyFile} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 
-const fixtures = new URL('../node_modules/@mizchi/veriss/text-metrics/fixtures/', import.meta.url).pathname;
+const fixtures = new URL('../node_modules/veriss/text-metrics/fixtures/', import.meta.url).pathname;
 const layout = (...args) => spawnSync(process.execPath, ['tools/isle.mjs', 'layout', ...args], {encoding: 'utf8'});
 
 test('the CLI example reports the overflow interval and how many characters still fit', () => {
