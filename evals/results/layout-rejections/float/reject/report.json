@@ -30,16 +30,16 @@
   "assumptions": [
     "The supplied CSS is the complete author cascade and the selected root has no external query-container ancestors; host provides the declared containing sizes without unmodeled scrollbar gutters.",
     "Each minInlineSize/minBlockSize is a trusted sufficient content-size bound; intrinsicBlockSize is a trusted exact auto-height profile for the permitted content/fonts.",
-    "Only horizontal-tb/ltr in-flow geometry is checked; ink overflow and browser pixel rounding are outside the contract."
+    "Only horizontal-tb/ltr in-flow and explicitly sized local absolute geometry is checked; ink overflow and browser pixel rounding are outside the contract."
   ],
   "styleSources": [
     {
       "kind": "reset",
-      "file": "/Users/mz/ghq/github.com/mizchi/isle/evals/results/layout-rejections/float/reject/reset-0.css"
+      "file": "/home/user/isle/evals/results/layout-rejections/float/reject/reset-0.css"
     },
     {
       "kind": "app",
-      "file": "/Users/mz/ghq/github.com/mizchi/isle/evals/results/layout-rejections/float/reject/app.css"
+      "file": "/home/user/isle/evals/results/layout-rejections/float/reject/app.css"
     }
   ],
   "diagnostics": [
@@ -88,18 +88,7 @@
             "height": "600"
           }
         ],
-        "constraints": [
-          {
-            "coefficient": "1",
-            "constant": "0",
-            "strict": false
-          },
-          {
-            "coefficient": "1",
-            "constant": "0",
-            "strict": false
-          }
-        ]
+        "constraints": []
       }
     }
   ],
@@ -284,18 +273,7 @@
             "height": "600"
           }
         ],
-        "constraints": [
-          {
-            "coefficient": "1",
-            "constant": "0",
-            "strict": false
-          },
-          {
-            "coefficient": "1",
-            "constant": "0",
-            "strict": false
-          }
-        ]
+        "constraints": []
       },
       "available": {
         "coefficient": "1",
@@ -309,5 +287,81 @@
     }
   ],
   "sizes": [],
-  "queries": []
+  "queries": [],
+  "subgrids": [],
+  "elements": [
+    {
+      "path": "Card",
+      "tag": "main",
+      "classes": [
+        "card"
+      ],
+      "owner": "Card"
+    },
+    {
+      "path": "Card/0",
+      "tag": "p",
+      "classes": [
+        "text"
+      ],
+      "owner": "Card"
+    }
+  ],
+  "layoutWarnings": [
+    {
+      "code": "W_LAYOUT_DECLARATION_INERT",
+      "severity": "warning",
+      "box": ".text",
+      "path": "Card/0",
+      "properties": [
+        "float"
+      ],
+      "css": [
+        {
+          "property": "float",
+          "file": "/home/user/isle/evals/results/layout-rejections/float/reject/app.css",
+          "line": 2,
+          "selector": ".text"
+        }
+      ],
+      "message": ".text: float: left has no effect (its parent is display: grid, whose items do not float). Use justify-self, margin-left: auto or order to move it",
+      "range": {
+        "min": 320,
+        "max": 1000,
+        "minInclusive": true,
+        "maxInclusive": true,
+        "minExact": "320",
+        "maxExact": "1000"
+      },
+      "heightRange": {
+        "min": 200,
+        "max": 600,
+        "minInclusive": true,
+        "maxInclusive": true,
+        "minExact": "200",
+        "maxExact": "600"
+      },
+      "region": {
+        "vertices": [
+          {
+            "width": "320",
+            "height": "200"
+          },
+          {
+            "width": "1000",
+            "height": "200"
+          },
+          {
+            "width": "1000",
+            "height": "600"
+          },
+          {
+            "width": "320",
+            "height": "600"
+          }
+        ],
+        "constraints": []
+      }
+    }
+  ]
 }

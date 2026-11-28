@@ -46,10 +46,11 @@ test('media overlap at a single boundary is checked, including important and spe
     css: css.replace('600px', '608px') + `
       @media (min-width: 700px) { .body { width: 100px !important; } }
       @media (width > 700px) { .body { width: auto !important; } }
-      .board .body { color: blue; }
+      .board:has(.side ~ .x) .body { width: 100px; }
     `,
   });
-  // Unsupported combinators are never silently ignored, even for decorative rules.
+  // An unsupported selector (here :has() with a sibling combinator) on a layout property is never silently ignored.
+  // (A decorative one, color only, no longer makes the layout Unknown: veriss knows it does not move a box.)
   assert.equal(report.status, 'unknown');
   const supported = run({ viewport: { min: 400, max: 800 }, css: css.replace('600px', '608px') + `
     @media (width >= 700px) { .body { inline-size: 100px !important; } }
@@ -105,9 +106,12 @@ test('wrapping must agree with CSS and is not itself a font-metric guarantee', (
   assert.equal(run({ css: css.replace('anywhere', 'break-word') }).diagnostics.some(d => d.code === 'E_LAYOUT_WRAP'), true);
 });
 
-test('float, non-grid containers, overlapping/outside placement are rejected', () => {
+test('float, flex outside the subset and overlapping/outside placement are rejected; a block container of block children is laid out', () => {
   assert.ok(run({ css: css + '.side { float: left; }' }).diagnostics.some(d => d.code === 'E_LAYOUT_FLOAT'));
-  assert.ok(run({ css: css.replace('display: grid', 'display: flex') }).diagnostics.some(d => d.code === 'E_LAYOUT_CONTAINER'));
+  // flex items with content-sized defaults are outside the flex subset.
+  assert.ok(run({ css: css.replace('display: grid', 'display: flex') }).diagnostics.some(d => d.code === 'U_LAYOUT_FLEX'));
+  // Block flow (block children, no vertical margins) is a one-column grid: not a container error any more.
+  assert.ok(!run({ css: css + '.board { display: block; }' }).diagnostics.some(d => d.code === 'E_LAYOUT_CONTAINER'));
   assert.ok(run({ css: css + '.body { grid-column: 3; }' }).diagnostics.some(d => d.code === 'E_LAYOUT_PLACEMENT'));
   assert.ok(run({ css: css + '.side, .body { grid-column: 1; grid-row: 1; }' }).diagnostics.some(d => d.code === 'E_LAYOUT_OVERLAP'));
 });
@@ -115,16 +119,23 @@ test('float, non-grid containers, overlapping/outside placement are rejected', (
 test('unsupported CSS, external dependencies, dynamic structure and replaced elements stay unknown', () => {
   for (const extra of [
     '.body { width: var(--size); }', '.body { transform: scale(2); }',
-    '@supports (display: grid) { .body { width: 900px; } }',
+    '@container style(--x: 1) { .body { width: 900px; } }',
     '@media (hover: hover) { .body { width: 900px; } }',
-    '@import "foreign.css";', '.body:hover { width: 900px; }',
+    '.body:hover { width: 900px; }',
     '.body { margin: -4px; }', '.body { position: absolute; }',
   ]) assert.equal(run({ css: css + extra }).status, 'unknown', extra);
-  assert.equal(run({ css: css.replace('minmax(0, 1fr)', '1fr') }).status, 'unknown');
-  assert.equal(run({}, source.replace('Content', '<input type="text" aria-label="Content" />')).status, 'unknown');
+  // An @import loads a sheet the analysis does not have — only before every other rule: after one, browsers ignore it.
+  assert.equal(run({ css: '@import "foreign.css";' + css }).status, 'unknown');
+  // Decided now (veriss's e2e compares each with the browsers): @supports with a feature every engine has, and 1fr
+  // (minmax(auto, 1fr)) from the item's declared minimum.
+  assert.equal(run({ css: css + '@supports (display: grid) { .body { width: 900px; } }' }).status, 'violated');
+  assert.notEqual(run({ css: css.replace('minmax(0, 1fr)', '1fr') }).status, 'unknown');
+  assert.equal(run({ css: css.replace('minmax(0, 1fr)', 'minmax(min-content, 1fr)') }).status, 'unknown');
+  // A form control without appearance/size resets has a UA intrinsic size: Unknown.
+  assert.equal(run({ css: css + '.body { display: grid; }' }, source.replace('Content', '<input type="text" aria-label="Content" />')).status, 'unknown');
   const dynamic=run({}, source.replace('Board()', 'Board(show: boolean)').replace('Content', '<Show when={show}> <span>Content</span> </Show>'));
   assert.equal(dynamic.structure.complete,true);
-  assert.equal(dynamic.status,'violated'); // The added child requires a Grid container.
+  assert.equal(dynamic.status,'unknown'); // The added span is inline-level in a block container: its line layout is not modeled.
 });
 
 test('unreachable media branches and display:none subtrees do not create spurious requirements', () => {

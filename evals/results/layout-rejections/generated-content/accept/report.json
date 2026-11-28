@@ -30,16 +30,16 @@
   "assumptions": [
     "The supplied CSS is the complete author cascade and the selected root has no external query-container ancestors; host provides the declared containing sizes without unmodeled scrollbar gutters.",
     "Each minInlineSize/minBlockSize is a trusted sufficient content-size bound; intrinsicBlockSize is a trusted exact auto-height profile for the permitted content/fonts.",
-    "Only horizontal-tb/ltr in-flow geometry is checked; ink overflow and browser pixel rounding are outside the contract."
+    "Only horizontal-tb/ltr in-flow and explicitly sized local absolute geometry is checked; ink overflow and browser pixel rounding are outside the contract."
   ],
   "styleSources": [
     {
       "kind": "reset",
-      "file": "/Users/mz/ghq/github.com/mizchi/isle/evals/results/layout-rejections/generated-content/accept/reset-0.css"
+      "file": "/home/user/isle/evals/results/layout-rejections/generated-content/accept/reset-0.css"
     },
     {
       "kind": "app",
-      "file": "/Users/mz/ghq/github.com/mizchi/isle/evals/results/layout-rejections/generated-content/accept/app.css"
+      "file": "/home/user/isle/evals/results/layout-rejections/generated-content/accept/app.css"
     }
   ],
   "diagnostics": [],
@@ -170,38 +170,7 @@
             "height": "600"
           }
         ],
-        "constraints": [
-          {
-            "coefficient": "1",
-            "constant": "0",
-            "strict": false
-          },
-          {
-            "coefficient": "1",
-            "constant": "0",
-            "strict": false
-          },
-          {
-            "coefficient": "1",
-            "constant": "0",
-            "strict": false
-          },
-          {
-            "coefficient": "0",
-            "constant": "24",
-            "strict": true
-          },
-          {
-            "coefficient": "1",
-            "constant": "0",
-            "strict": false
-          },
-          {
-            "coefficient": "0",
-            "constant": "24",
-            "strict": true
-          }
-        ]
+        "constraints": []
       }
     },
     {
@@ -244,38 +213,7 @@
             "height": "600"
           }
         ],
-        "constraints": [
-          {
-            "coefficient": "1",
-            "constant": "0",
-            "strict": false
-          },
-          {
-            "coefficient": "1",
-            "constant": "0",
-            "strict": false
-          },
-          {
-            "coefficient": "1",
-            "constant": "0",
-            "strict": false
-          },
-          {
-            "coefficient": "0",
-            "constant": "24",
-            "strict": true
-          },
-          {
-            "coefficient": "1",
-            "constant": "0",
-            "strict": false
-          },
-          {
-            "coefficient": "0",
-            "constant": "24",
-            "strict": true
-          }
-        ]
+        "constraints": []
       }
     },
     {
@@ -318,48 +256,7 @@
             "height": "600"
           }
         ],
-        "constraints": [
-          {
-            "coefficient": "1",
-            "constant": "0",
-            "strict": false
-          },
-          {
-            "coefficient": "1",
-            "constant": "0",
-            "strict": false
-          },
-          {
-            "coefficient": "1",
-            "constant": "0",
-            "strict": false
-          },
-          {
-            "coefficient": "0",
-            "constant": "24",
-            "strict": true
-          },
-          {
-            "coefficient": "1",
-            "constant": "0",
-            "strict": false
-          },
-          {
-            "coefficient": "0",
-            "constant": "24",
-            "strict": true
-          },
-          {
-            "coefficient": "1",
-            "constant": "0",
-            "strict": false
-          },
-          {
-            "coefficient": "0",
-            "constant": "24",
-            "strict": false
-          }
-        ]
+        "constraints": []
       }
     },
     {
@@ -402,48 +299,7 @@
             "height": "600"
           }
         ],
-        "constraints": [
-          {
-            "coefficient": "1",
-            "constant": "0",
-            "strict": false
-          },
-          {
-            "coefficient": "1",
-            "constant": "0",
-            "strict": false
-          },
-          {
-            "coefficient": "1",
-            "constant": "0",
-            "strict": false
-          },
-          {
-            "coefficient": "0",
-            "constant": "24",
-            "strict": true
-          },
-          {
-            "coefficient": "1",
-            "constant": "0",
-            "strict": false
-          },
-          {
-            "coefficient": "0",
-            "constant": "24",
-            "strict": true
-          },
-          {
-            "coefficient": "1",
-            "constant": "0",
-            "strict": false
-          },
-          {
-            "coefficient": "0",
-            "constant": "24",
-            "strict": false
-          }
-        ]
+        "constraints": []
       }
     }
   ],
@@ -540,18 +396,7 @@
             "height": "600"
           }
         ],
-        "constraints": [
-          {
-            "coefficient": "1",
-            "constant": "0",
-            "strict": false
-          },
-          {
-            "coefficient": "1",
-            "constant": "0",
-            "strict": false
-          }
-        ]
+        "constraints": []
       },
       "available": {
         "coefficient": "1",
@@ -603,38 +448,7 @@
             "height": "600"
           }
         ],
-        "constraints": [
-          {
-            "coefficient": "1",
-            "constant": "0",
-            "strict": false
-          },
-          {
-            "coefficient": "1",
-            "constant": "0",
-            "strict": false
-          },
-          {
-            "coefficient": "1",
-            "constant": "0",
-            "strict": false
-          },
-          {
-            "coefficient": "0",
-            "constant": "24",
-            "strict": true
-          },
-          {
-            "coefficient": "1",
-            "constant": "0",
-            "strict": false
-          },
-          {
-            "coefficient": "0",
-            "constant": "24",
-            "strict": true
-          }
-        ]
+        "constraints": []
       },
       "available": {
         "coefficient": "0",
@@ -686,38 +500,7 @@
             "height": "600"
           }
         ],
-        "constraints": [
-          {
-            "coefficient": "1",
-            "constant": "0",
-            "strict": false
-          },
-          {
-            "coefficient": "1",
-            "constant": "0",
-            "strict": false
-          },
-          {
-            "coefficient": "1",
-            "constant": "0",
-            "strict": false
-          },
-          {
-            "coefficient": "0",
-            "constant": "24",
-            "strict": true
-          },
-          {
-            "coefficient": "1",
-            "constant": "0",
-            "strict": false
-          },
-          {
-            "coefficient": "0",
-            "constant": "24",
-            "strict": true
-          }
-        ]
+        "constraints": []
       },
       "available": {
         "coefficient": "1",
@@ -769,43 +552,7 @@
             "height": "600"
           }
         ],
-        "constraints": [
-          {
-            "coefficient": "1",
-            "constant": "0",
-            "strict": false
-          },
-          {
-            "coefficient": "1",
-            "constant": "0",
-            "strict": false
-          },
-          {
-            "coefficient": "1",
-            "constant": "0",
-            "strict": false
-          },
-          {
-            "coefficient": "0",
-            "constant": "24",
-            "strict": true
-          },
-          {
-            "coefficient": "1",
-            "constant": "0",
-            "strict": false
-          },
-          {
-            "coefficient": "0",
-            "constant": "24",
-            "strict": true
-          },
-          {
-            "coefficient": "1",
-            "constant": "0",
-            "strict": false
-          }
-        ]
+        "constraints": []
       },
       "available": {
         "coefficient": "0",
@@ -857,48 +604,7 @@
             "height": "600"
           }
         ],
-        "constraints": [
-          {
-            "coefficient": "1",
-            "constant": "0",
-            "strict": false
-          },
-          {
-            "coefficient": "1",
-            "constant": "0",
-            "strict": false
-          },
-          {
-            "coefficient": "1",
-            "constant": "0",
-            "strict": false
-          },
-          {
-            "coefficient": "0",
-            "constant": "24",
-            "strict": true
-          },
-          {
-            "coefficient": "1",
-            "constant": "0",
-            "strict": false
-          },
-          {
-            "coefficient": "0",
-            "constant": "24",
-            "strict": true
-          },
-          {
-            "coefficient": "1",
-            "constant": "0",
-            "strict": false
-          },
-          {
-            "coefficient": "0",
-            "constant": "24",
-            "strict": false
-          }
-        ]
+        "constraints": []
       },
       "available": {
         "coefficient": "1",
@@ -950,48 +656,7 @@
             "height": "600"
           }
         ],
-        "constraints": [
-          {
-            "coefficient": "1",
-            "constant": "0",
-            "strict": false
-          },
-          {
-            "coefficient": "1",
-            "constant": "0",
-            "strict": false
-          },
-          {
-            "coefficient": "1",
-            "constant": "0",
-            "strict": false
-          },
-          {
-            "coefficient": "0",
-            "constant": "24",
-            "strict": true
-          },
-          {
-            "coefficient": "1",
-            "constant": "0",
-            "strict": false
-          },
-          {
-            "coefficient": "0",
-            "constant": "24",
-            "strict": true
-          },
-          {
-            "coefficient": "1",
-            "constant": "0",
-            "strict": false
-          },
-          {
-            "coefficient": "0",
-            "constant": "24",
-            "strict": false
-          }
-        ]
+        "constraints": []
       },
       "available": {
         "coefficient": "1",
@@ -1043,48 +708,7 @@
             "height": "600"
           }
         ],
-        "constraints": [
-          {
-            "coefficient": "1",
-            "constant": "0",
-            "strict": false
-          },
-          {
-            "coefficient": "1",
-            "constant": "0",
-            "strict": false
-          },
-          {
-            "coefficient": "1",
-            "constant": "0",
-            "strict": false
-          },
-          {
-            "coefficient": "0",
-            "constant": "24",
-            "strict": true
-          },
-          {
-            "coefficient": "1",
-            "constant": "0",
-            "strict": false
-          },
-          {
-            "coefficient": "0",
-            "constant": "24",
-            "strict": true
-          },
-          {
-            "coefficient": "1",
-            "constant": "0",
-            "strict": false
-          },
-          {
-            "coefficient": "0",
-            "constant": "24",
-            "strict": false
-          }
-        ]
+        "constraints": []
       },
       "available": {
         "coefficient": "0",
@@ -1136,48 +760,7 @@
             "height": "600"
           }
         ],
-        "constraints": [
-          {
-            "coefficient": "1",
-            "constant": "0",
-            "strict": false
-          },
-          {
-            "coefficient": "1",
-            "constant": "0",
-            "strict": false
-          },
-          {
-            "coefficient": "1",
-            "constant": "0",
-            "strict": false
-          },
-          {
-            "coefficient": "0",
-            "constant": "24",
-            "strict": true
-          },
-          {
-            "coefficient": "1",
-            "constant": "0",
-            "strict": false
-          },
-          {
-            "coefficient": "0",
-            "constant": "24",
-            "strict": true
-          },
-          {
-            "coefficient": "1",
-            "constant": "0",
-            "strict": false
-          },
-          {
-            "coefficient": "0",
-            "constant": "24",
-            "strict": false
-          }
-        ]
+        "constraints": []
       },
       "available": {
         "coefficient": "0",
@@ -1229,48 +812,7 @@
             "height": "600"
           }
         ],
-        "constraints": [
-          {
-            "coefficient": "1",
-            "constant": "0",
-            "strict": false
-          },
-          {
-            "coefficient": "1",
-            "constant": "0",
-            "strict": false
-          },
-          {
-            "coefficient": "1",
-            "constant": "0",
-            "strict": false
-          },
-          {
-            "coefficient": "0",
-            "constant": "24",
-            "strict": true
-          },
-          {
-            "coefficient": "1",
-            "constant": "0",
-            "strict": false
-          },
-          {
-            "coefficient": "0",
-            "constant": "24",
-            "strict": true
-          },
-          {
-            "coefficient": "1",
-            "constant": "0",
-            "strict": false
-          },
-          {
-            "coefficient": "0",
-            "constant": "24",
-            "strict": false
-          }
-        ]
+        "constraints": []
       },
       "available": {
         "coefficient": "0",
@@ -1322,48 +864,7 @@
             "height": "600"
           }
         ],
-        "constraints": [
-          {
-            "coefficient": "1",
-            "constant": "0",
-            "strict": false
-          },
-          {
-            "coefficient": "1",
-            "constant": "0",
-            "strict": false
-          },
-          {
-            "coefficient": "1",
-            "constant": "0",
-            "strict": false
-          },
-          {
-            "coefficient": "0",
-            "constant": "24",
-            "strict": true
-          },
-          {
-            "coefficient": "1",
-            "constant": "0",
-            "strict": false
-          },
-          {
-            "coefficient": "0",
-            "constant": "24",
-            "strict": true
-          },
-          {
-            "coefficient": "1",
-            "constant": "0",
-            "strict": false
-          },
-          {
-            "coefficient": "0",
-            "constant": "24",
-            "strict": false
-          }
-        ]
+        "constraints": []
       },
       "available": {
         "coefficient": "1",
@@ -1415,53 +916,7 @@
             "height": "600"
           }
         ],
-        "constraints": [
-          {
-            "coefficient": "1",
-            "constant": "0",
-            "strict": false
-          },
-          {
-            "coefficient": "1",
-            "constant": "0",
-            "strict": false
-          },
-          {
-            "coefficient": "1",
-            "constant": "0",
-            "strict": false
-          },
-          {
-            "coefficient": "0",
-            "constant": "24",
-            "strict": true
-          },
-          {
-            "coefficient": "1",
-            "constant": "0",
-            "strict": false
-          },
-          {
-            "coefficient": "0",
-            "constant": "24",
-            "strict": true
-          },
-          {
-            "coefficient": "1",
-            "constant": "0",
-            "strict": false
-          },
-          {
-            "coefficient": "0",
-            "constant": "24",
-            "strict": false
-          },
-          {
-            "coefficient": "1",
-            "constant": "0",
-            "strict": false
-          }
-        ]
+        "constraints": []
       },
       "available": {
         "coefficient": "0",
@@ -1513,58 +968,7 @@
             "height": "600"
           }
         ],
-        "constraints": [
-          {
-            "coefficient": "1",
-            "constant": "0",
-            "strict": false
-          },
-          {
-            "coefficient": "1",
-            "constant": "0",
-            "strict": false
-          },
-          {
-            "coefficient": "1",
-            "constant": "0",
-            "strict": false
-          },
-          {
-            "coefficient": "0",
-            "constant": "24",
-            "strict": true
-          },
-          {
-            "coefficient": "1",
-            "constant": "0",
-            "strict": false
-          },
-          {
-            "coefficient": "0",
-            "constant": "24",
-            "strict": true
-          },
-          {
-            "coefficient": "1",
-            "constant": "0",
-            "strict": false
-          },
-          {
-            "coefficient": "0",
-            "constant": "24",
-            "strict": false
-          },
-          {
-            "coefficient": "1",
-            "constant": "0",
-            "strict": false
-          },
-          {
-            "coefficient": "0",
-            "constant": "24",
-            "strict": false
-          }
-        ]
+        "constraints": []
       },
       "available": {
         "coefficient": "1",
@@ -1616,58 +1020,7 @@
             "height": "600"
           }
         ],
-        "constraints": [
-          {
-            "coefficient": "1",
-            "constant": "0",
-            "strict": false
-          },
-          {
-            "coefficient": "1",
-            "constant": "0",
-            "strict": false
-          },
-          {
-            "coefficient": "1",
-            "constant": "0",
-            "strict": false
-          },
-          {
-            "coefficient": "0",
-            "constant": "24",
-            "strict": true
-          },
-          {
-            "coefficient": "1",
-            "constant": "0",
-            "strict": false
-          },
-          {
-            "coefficient": "0",
-            "constant": "24",
-            "strict": true
-          },
-          {
-            "coefficient": "1",
-            "constant": "0",
-            "strict": false
-          },
-          {
-            "coefficient": "0",
-            "constant": "24",
-            "strict": false
-          },
-          {
-            "coefficient": "1",
-            "constant": "0",
-            "strict": false
-          },
-          {
-            "coefficient": "0",
-            "constant": "24",
-            "strict": false
-          }
-        ]
+        "constraints": []
       },
       "available": {
         "coefficient": "1",
@@ -1719,58 +1072,7 @@
             "height": "600"
           }
         ],
-        "constraints": [
-          {
-            "coefficient": "1",
-            "constant": "0",
-            "strict": false
-          },
-          {
-            "coefficient": "1",
-            "constant": "0",
-            "strict": false
-          },
-          {
-            "coefficient": "1",
-            "constant": "0",
-            "strict": false
-          },
-          {
-            "coefficient": "0",
-            "constant": "24",
-            "strict": true
-          },
-          {
-            "coefficient": "1",
-            "constant": "0",
-            "strict": false
-          },
-          {
-            "coefficient": "0",
-            "constant": "24",
-            "strict": true
-          },
-          {
-            "coefficient": "1",
-            "constant": "0",
-            "strict": false
-          },
-          {
-            "coefficient": "0",
-            "constant": "24",
-            "strict": false
-          },
-          {
-            "coefficient": "1",
-            "constant": "0",
-            "strict": false
-          },
-          {
-            "coefficient": "0",
-            "constant": "24",
-            "strict": false
-          }
-        ]
+        "constraints": []
       },
       "available": {
         "coefficient": "0",
@@ -1822,58 +1124,7 @@
             "height": "600"
           }
         ],
-        "constraints": [
-          {
-            "coefficient": "1",
-            "constant": "0",
-            "strict": false
-          },
-          {
-            "coefficient": "1",
-            "constant": "0",
-            "strict": false
-          },
-          {
-            "coefficient": "1",
-            "constant": "0",
-            "strict": false
-          },
-          {
-            "coefficient": "0",
-            "constant": "24",
-            "strict": true
-          },
-          {
-            "coefficient": "1",
-            "constant": "0",
-            "strict": false
-          },
-          {
-            "coefficient": "0",
-            "constant": "24",
-            "strict": true
-          },
-          {
-            "coefficient": "1",
-            "constant": "0",
-            "strict": false
-          },
-          {
-            "coefficient": "0",
-            "constant": "24",
-            "strict": false
-          },
-          {
-            "coefficient": "1",
-            "constant": "0",
-            "strict": false
-          },
-          {
-            "coefficient": "0",
-            "constant": "24",
-            "strict": false
-          }
-        ]
+        "constraints": []
       },
       "available": {
         "coefficient": "0",
@@ -1925,58 +1176,7 @@
             "height": "600"
           }
         ],
-        "constraints": [
-          {
-            "coefficient": "1",
-            "constant": "0",
-            "strict": false
-          },
-          {
-            "coefficient": "1",
-            "constant": "0",
-            "strict": false
-          },
-          {
-            "coefficient": "1",
-            "constant": "0",
-            "strict": false
-          },
-          {
-            "coefficient": "0",
-            "constant": "24",
-            "strict": true
-          },
-          {
-            "coefficient": "1",
-            "constant": "0",
-            "strict": false
-          },
-          {
-            "coefficient": "0",
-            "constant": "24",
-            "strict": true
-          },
-          {
-            "coefficient": "1",
-            "constant": "0",
-            "strict": false
-          },
-          {
-            "coefficient": "0",
-            "constant": "24",
-            "strict": false
-          },
-          {
-            "coefficient": "1",
-            "constant": "0",
-            "strict": false
-          },
-          {
-            "coefficient": "0",
-            "constant": "24",
-            "strict": false
-          }
-        ]
+        "constraints": []
       },
       "available": {
         "coefficient": "0",
@@ -2028,58 +1228,7 @@
             "height": "600"
           }
         ],
-        "constraints": [
-          {
-            "coefficient": "1",
-            "constant": "0",
-            "strict": false
-          },
-          {
-            "coefficient": "1",
-            "constant": "0",
-            "strict": false
-          },
-          {
-            "coefficient": "1",
-            "constant": "0",
-            "strict": false
-          },
-          {
-            "coefficient": "0",
-            "constant": "24",
-            "strict": true
-          },
-          {
-            "coefficient": "1",
-            "constant": "0",
-            "strict": false
-          },
-          {
-            "coefficient": "0",
-            "constant": "24",
-            "strict": true
-          },
-          {
-            "coefficient": "1",
-            "constant": "0",
-            "strict": false
-          },
-          {
-            "coefficient": "0",
-            "constant": "24",
-            "strict": false
-          },
-          {
-            "coefficient": "1",
-            "constant": "0",
-            "strict": false
-          },
-          {
-            "coefficient": "0",
-            "constant": "24",
-            "strict": false
-          }
-        ]
+        "constraints": []
       },
       "available": {
         "coefficient": "1",
@@ -2131,58 +1280,7 @@
             "height": "600"
           }
         ],
-        "constraints": [
-          {
-            "coefficient": "1",
-            "constant": "0",
-            "strict": false
-          },
-          {
-            "coefficient": "1",
-            "constant": "0",
-            "strict": false
-          },
-          {
-            "coefficient": "1",
-            "constant": "0",
-            "strict": false
-          },
-          {
-            "coefficient": "0",
-            "constant": "24",
-            "strict": true
-          },
-          {
-            "coefficient": "1",
-            "constant": "0",
-            "strict": false
-          },
-          {
-            "coefficient": "0",
-            "constant": "24",
-            "strict": true
-          },
-          {
-            "coefficient": "1",
-            "constant": "0",
-            "strict": false
-          },
-          {
-            "coefficient": "0",
-            "constant": "24",
-            "strict": false
-          },
-          {
-            "coefficient": "1",
-            "constant": "0",
-            "strict": false
-          },
-          {
-            "coefficient": "0",
-            "constant": "24",
-            "strict": false
-          }
-        ]
+        "constraints": []
       },
       "available": {
         "coefficient": "0",
@@ -2200,18 +1298,64 @@
     {
       "box": ".marker",
       "path": "Card/0",
+      "position": "static",
+      "display": "inline",
+      "float": "none",
+      "alignContent": "normal",
+      "rect": {
+        "inlineStart": {
+          "coefficient": "0",
+          "constant": "0"
+        },
+        "blockStart": {
+          "coefficient": "0",
+          "constant": "0"
+        },
+        "inlineSize": {
+          "coefficient": "1",
+          "constant": "0"
+        },
+        "blockSize": {
+          "coefficient": "0",
+          "constant": "24"
+        }
+      },
       "boxSizing": "border-box",
       "boxSizingSource": {
-        "file": "/Users/mz/ghq/github.com/mizchi/isle/evals/results/layout-rejections/generated-content/accept/reset-0.css",
+        "file": "/home/user/isle/evals/results/layout-rejections/generated-content/accept/reset-0.css",
         "line": 1,
         "selector": "*",
         "specified": "border-box"
+      },
+      "paddingInlineSize": {
+        "coefficient": "1",
+        "constant": "0"
+      },
+      "paddingBlockSize": {
+        "coefficient": "0",
+        "constant": "24"
+      },
+      "allocatedInlineSize": {
+        "coefficient": "1",
+        "constant": "0"
+      },
+      "allocatedBlockSize": {
+        "coefficient": "0",
+        "constant": "24"
       },
       "inlineSize": {
         "coefficient": "1",
         "constant": "0"
       },
+      "contentInlineSize": {
+        "coefficient": "1",
+        "constant": "0"
+      },
       "blockSize": {
+        "coefficient": "0",
+        "constant": "24"
+      },
+      "contentBlockSize": {
         "coefficient": "0",
         "constant": "24"
       },
@@ -2250,65 +1394,70 @@
             "height": "600"
           }
         ],
-        "constraints": [
-          {
-            "coefficient": "1",
-            "constant": "0",
-            "strict": false
-          },
-          {
-            "coefficient": "1",
-            "constant": "0",
-            "strict": false
-          },
-          {
-            "coefficient": "1",
-            "constant": "0",
-            "strict": false
-          },
-          {
-            "coefficient": "0",
-            "constant": "24",
-            "strict": true
-          },
-          {
-            "coefficient": "1",
-            "constant": "0",
-            "strict": false
-          },
-          {
-            "coefficient": "0",
-            "constant": "24",
-            "strict": true
-          },
-          {
-            "coefficient": "1",
-            "constant": "0",
-            "strict": false
-          },
-          {
-            "coefficient": "0",
-            "constant": "24",
-            "strict": false
-          }
-        ]
+        "constraints": []
       }
     },
     {
       "box": ".text",
       "path": "Card/1",
+      "position": "static",
+      "display": "block",
+      "float": "none",
+      "alignContent": "normal",
+      "rect": {
+        "inlineStart": {
+          "coefficient": "0",
+          "constant": "0"
+        },
+        "blockStart": {
+          "coefficient": "0",
+          "constant": "24"
+        },
+        "inlineSize": {
+          "coefficient": "1",
+          "constant": "0"
+        },
+        "blockSize": {
+          "coefficient": "0",
+          "constant": "24"
+        }
+      },
       "boxSizing": "border-box",
       "boxSizingSource": {
-        "file": "/Users/mz/ghq/github.com/mizchi/isle/evals/results/layout-rejections/generated-content/accept/reset-0.css",
+        "file": "/home/user/isle/evals/results/layout-rejections/generated-content/accept/reset-0.css",
         "line": 1,
         "selector": "*",
         "specified": "border-box"
+      },
+      "paddingInlineSize": {
+        "coefficient": "1",
+        "constant": "0"
+      },
+      "paddingBlockSize": {
+        "coefficient": "0",
+        "constant": "24"
+      },
+      "allocatedInlineSize": {
+        "coefficient": "1",
+        "constant": "0"
+      },
+      "allocatedBlockSize": {
+        "coefficient": "0",
+        "constant": "24"
       },
       "inlineSize": {
         "coefficient": "1",
         "constant": "0"
       },
+      "contentInlineSize": {
+        "coefficient": "1",
+        "constant": "0"
+      },
       "blockSize": {
+        "coefficient": "0",
+        "constant": "24"
+      },
+      "contentBlockSize": {
         "coefficient": "0",
         "constant": "24"
       },
@@ -2347,75 +1496,71 @@
             "height": "600"
           }
         ],
-        "constraints": [
-          {
-            "coefficient": "1",
-            "constant": "0",
-            "strict": false
-          },
-          {
-            "coefficient": "1",
-            "constant": "0",
-            "strict": false
-          },
-          {
-            "coefficient": "1",
-            "constant": "0",
-            "strict": false
-          },
-          {
-            "coefficient": "0",
-            "constant": "24",
-            "strict": true
-          },
-          {
-            "coefficient": "1",
-            "constant": "0",
-            "strict": false
-          },
-          {
-            "coefficient": "0",
-            "constant": "24",
-            "strict": true
-          },
-          {
-            "coefficient": "1",
-            "constant": "0",
-            "strict": false
-          },
-          {
-            "coefficient": "0",
-            "constant": "24",
-            "strict": false
-          },
-          {
-            "coefficient": "1",
-            "constant": "0",
-            "strict": false
-          },
-          {
-            "coefficient": "0",
-            "constant": "24",
-            "strict": false
-          }
-        ]
+        "constraints": []
       }
     },
     {
       "box": ".card",
       "path": "Card",
+      "position": "static",
+      "display": "grid",
+      "float": "none",
+      "alignContent": "normal",
+      "rect": {
+        "inlineStart": {
+          "coefficient": "0",
+          "constant": "0"
+        },
+        "blockStart": {
+          "coefficient": "0",
+          "constant": "0"
+        },
+        "inlineSize": {
+          "coefficient": "1",
+          "constant": "0"
+        },
+        "blockSize": {
+          "coefficient": "0",
+          "constant": "48"
+        }
+      },
       "boxSizing": "border-box",
       "boxSizingSource": {
-        "file": "/Users/mz/ghq/github.com/mizchi/isle/evals/results/layout-rejections/generated-content/accept/reset-0.css",
+        "file": "/home/user/isle/evals/results/layout-rejections/generated-content/accept/reset-0.css",
         "line": 1,
         "selector": "*",
         "specified": "border-box"
+      },
+      "paddingInlineSize": {
+        "coefficient": "1",
+        "constant": "0"
+      },
+      "paddingBlockSize": {
+        "coefficient": "0",
+        "constant": "48"
+      },
+      "allocatedInlineSize": {
+        "coefficient": "1",
+        "constant": "0"
+      },
+      "allocatedBlockSize": {
+        "coefficient": "0",
+        "constant": "0",
+        "heightCoefficient": "1"
       },
       "inlineSize": {
         "coefficient": "1",
         "constant": "0"
       },
+      "contentInlineSize": {
+        "coefficient": "1",
+        "constant": "0"
+      },
       "blockSize": {
+        "coefficient": "0",
+        "constant": "48"
+      },
+      "contentBlockSize": {
         "coefficient": "0",
         "constant": "48"
       },
@@ -2454,60 +1599,130 @@
             "height": "600"
           }
         ],
-        "constraints": [
-          {
-            "coefficient": "1",
-            "constant": "0",
-            "strict": false
-          },
-          {
-            "coefficient": "1",
-            "constant": "0",
-            "strict": false
-          },
-          {
-            "coefficient": "1",
-            "constant": "0",
-            "strict": false
-          },
-          {
-            "coefficient": "0",
-            "constant": "24",
-            "strict": true
-          },
-          {
-            "coefficient": "1",
-            "constant": "0",
-            "strict": false
-          },
-          {
-            "coefficient": "0",
-            "constant": "24",
-            "strict": true
-          },
-          {
-            "coefficient": "1",
-            "constant": "0",
-            "strict": false
-          },
-          {
-            "coefficient": "0",
-            "constant": "24",
-            "strict": false
-          },
-          {
-            "coefficient": "1",
-            "constant": "0",
-            "strict": false
-          },
-          {
-            "coefficient": "0",
-            "constant": "24",
-            "strict": false
-          }
-        ]
+        "constraints": []
       }
     }
   ],
-  "queries": []
+  "queries": [],
+  "subgrids": [],
+  "elements": [
+    {
+      "path": "Card",
+      "tag": "main",
+      "classes": [
+        "card"
+      ],
+      "owner": "Card"
+    },
+    {
+      "path": "Card/0",
+      "tag": "span",
+      "classes": [
+        "marker"
+      ],
+      "owner": "Card"
+    },
+    {
+      "path": "Card/1",
+      "tag": "p",
+      "classes": [
+        "text"
+      ],
+      "owner": "Card"
+    }
+  ],
+  "layoutWarnings": [
+    {
+      "code": "W_LAYOUT_LINE_HEIGHT_FIXED",
+      "severity": "warning",
+      "box": ".marker",
+      "path": "Card/0",
+      "lineHeight": "24px",
+      "fontSize": "medium",
+      "message": ".marker has line-height: 24px but font-size: medium, which follows the user's default font size: with a larger default the text grows and the lines do not, so wrapped lines overlap. Use a unitless line-height (e.g. 1.5)",
+      "range": {
+        "min": 320,
+        "max": 1000,
+        "minInclusive": true,
+        "maxInclusive": true,
+        "minExact": "320",
+        "maxExact": "1000"
+      },
+      "heightRange": {
+        "min": 200,
+        "max": 600,
+        "minInclusive": true,
+        "maxInclusive": true,
+        "minExact": "200",
+        "maxExact": "600"
+      },
+      "region": {
+        "vertices": [
+          {
+            "width": "320",
+            "height": "200"
+          },
+          {
+            "width": "1000",
+            "height": "200"
+          },
+          {
+            "width": "1000",
+            "height": "600"
+          },
+          {
+            "width": "320",
+            "height": "600"
+          }
+        ],
+        "constraints": []
+      }
+    },
+    {
+      "code": "W_LAYOUT_LINE_HEIGHT_FIXED",
+      "severity": "warning",
+      "box": ".text",
+      "path": "Card/1",
+      "lineHeight": "24px",
+      "fontSize": "medium",
+      "message": ".text has line-height: 24px but font-size: medium, which follows the user's default font size: with a larger default the text grows and the lines do not, so wrapped lines overlap. Use a unitless line-height (e.g. 1.5)",
+      "range": {
+        "min": 320,
+        "max": 1000,
+        "minInclusive": true,
+        "maxInclusive": true,
+        "minExact": "320",
+        "maxExact": "1000"
+      },
+      "heightRange": {
+        "min": 200,
+        "max": 600,
+        "minInclusive": true,
+        "maxInclusive": true,
+        "minExact": "200",
+        "maxExact": "600"
+      },
+      "region": {
+        "vertices": [
+          {
+            "width": "320",
+            "height": "200"
+          },
+          {
+            "width": "1000",
+            "height": "200"
+          },
+          {
+            "width": "1000",
+            "height": "600"
+          },
+          {
+            "width": "320",
+            "height": "600"
+          }
+        ],
+        "constraints": []
+      }
+    }
+  ]
 }

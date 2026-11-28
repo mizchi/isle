@@ -5,7 +5,7 @@
 |結果|例|拒否版|実際の診断|対応版|
 |---|---|---|---|---|
 |PASS|[float](float/reject/app.css)|violated|[E_LAYOUT_FLOAT](float/reject/report.json)|[verified](float/accept/app.css)|
-|PASS|[flex](flex/reject/app.css)|violated|[E_LAYOUT_CONTAINER](flex/reject/report.json)|[verified](flex/accept/app.css)|
+|PASS|[flex](flex/reject/app.css)|unknown|[U_LAYOUT_FLEX](flex/reject/report.json)|[verified](flex/accept/app.css)|
 |PASS|[content-box](content-box/reject/app.css)|violated|[E_LAYOUT_ITEM_SIZE](content-box/reject/report.json)|[verified](content-box/accept/app.css)|
 |PASS|[block-height](block-height/reject/app.css)|violated|[E_LAYOUT_CONTENT](block-height/reject/report.json)|[verified](block-height/accept/app.css)|
 |PASS|[wrapping](wrapping/reject/app.css)|violated|[E_LAYOUT_WRAP](wrapping/reject/report.json)|[verified](wrapping/accept/app.css)|
@@ -13,7 +13,7 @@
 |PASS|[intrinsic-fr](intrinsic-fr/reject/app.css)|unknown|[U_LAYOUT_GEOMETRY](intrinsic-fr/reject/report.json)|[verified](intrinsic-fr/accept/app.css)|
 |PASS|[css-variable](css-variable/reject/app.css)|unknown|[U_LAYOUT_VARIABLE](css-variable/reject/report.json)|[verified](css-variable/accept/app.css)|
 |PASS|[inherit-boundary](inherit-boundary/reject/app.css)|unknown|[U_LAYOUT_GEOMETRY](inherit-boundary/reject/report.json)|[verified](inherit-boundary/accept/app.css)|
-|PASS|[generated-content](generated-content/reject/app.css)|unknown|[U_LAYOUT_CSS](generated-content/reject/report.json)|[verified](generated-content/accept/app.css)|
+|PASS|[generated-content](generated-content/reject/app.css)|unknown|[U_LAYOUT_PSEUDO](generated-content/reject/report.json)|[verified](generated-content/accept/app.css)|
 |PASS|[nested-layer](nested-layer/reject/app.css)|unknown|[U_LAYOUT_LAYER](nested-layer/reject/report.json)|[verified](nested-layer/accept/app.css)|
 |PASS|[revert-layer](revert-layer/reject/app.css)|unknown|[U_LAYOUT_CSS](revert-layer/reject/report.json)|[verified](revert-layer/accept/app.css)|
 |PASS|[missing-auto-height](missing-auto-height/reject/app.css)|unknown|[U_LAYOUT_GEOMETRY](missing-auto-height/reject/report.json)|[verified](missing-auto-height/accept/app.css)|
@@ -25,9 +25,9 @@ Grid item の float を browser が無視する場合も、言語の禁止規則
 
 入力: [source](float/reject/app.isle)、[設定](float/reject/layout.json)。対応版: [source](float/accept/app.isle)、[設定](float/accept/layout.json)。
 
-## Grid container の要求
+## flex のサブセット外の item
 
-この検査対象の container は Grid で構築する。
+初期値の flex: 0 1 auto は内容サイズと縮小に依存する。row・nowrap で、固定(flex:none と px 幅)または伸縮(flex:1 1 0 と min-width:0)の item に書く。
 
 入力: [source](flex/reject/app.isle)、[設定](flex/reject/layout.json)。対応版: [source](flex/accept/app.isle)、[設定](flex/accept/layout.json)。
 
@@ -57,7 +57,7 @@ wrap:anywhere の契約を保ち、CSS を一致させる。
 
 ## 未対応の intrinsic minimum
 
-対応版は minmax(0,1fr)。一般の1frと常に同じ意味だとは仮定しない。
+対応版は minmax(0,1fr)。min-content を最小にする track は内容寸法を仮定しない(1fr は宣言した最小幅から解ける)。
 
 入力: [source](intrinsic-fr/reject/app.isle)、[設定](intrinsic-fr/reject/layout.json)。対応版: [source](intrinsic-fr/accept/app.isle)、[設定](intrinsic-fr/accept/layout.json)。
 
@@ -87,7 +87,7 @@ CSS を変えず、実在する html/body の祖先情報を補う。ShadowRoot 
 
 ## layer rollback の未対応
 
-この例の意図する値を明示する。revert-layer 一般の意味保存変換ではない。
+この例の意図する値を明示する。!important の revert-layer は重要度ごとに巻き戻す層が変わり、扱わない(important でない revert-layer は解析できる)。
 
 入力: [source](revert-layer/reject/app.isle)、[設定](revert-layer/reject/layout.json)。対応版: [source](revert-layer/accept/app.isle)、[設定](revert-layer/accept/layout.json)。
 

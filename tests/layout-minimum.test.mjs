@@ -67,9 +67,12 @@ test('only reachable combinations of media height and container width are accept
 });
 
 test('unsupported min/max semantics remain unknown, and min-width never proves text fit', () => {
-  for (const css of ['.cell {min-width:20%}', '.cell {max-width:40px}', '.cell {min-width:min-content}', '.cell {min-height:40px}']) {
+  // A px or percentage max-width is modeled (it caps the preferred width); other max forms are not.
+  for (const css of ['.cell {min-width:20%}', '.cell {max-width:min-content}', '.cell {min-width:min-content}']) {
     assert.equal(run(css, {viewport:{min:160,max:300,height:{min:300,max:500}}}).status, 'unknown', css);
   }
+  // A px min-height is modeled too (veriss clamps the used height, measured in its e2e).
+  for (const css of ['.cell {max-width:40px}', '.cell {max-width:40%}', '.cell {min-height:40px}']) assert.notEqual(run(css, {viewport:{min:160,max:300,height:{min:300,max:500}}}).status, 'unknown', css);
   const text = requireIR(compile('component Text() {<p class="cell">Unbounded content</p>}'));
   assert.equal(analyzeLayout(text, {component:'Text',css:base,viewport:{min:160,max:300}}).status, 'unknown');
 });

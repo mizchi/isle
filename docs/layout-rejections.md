@@ -1,6 +1,6 @@
 # リジェクトされるコードを実行する
 
-現在のレイアウト検査で成功扱いにしない14例と、それぞれの対応版を実行できる。契約違反の `violated` が6例、未対応・情報不足の `unknown` が8例である。
+現在のレイアウト検査で成功扱いにしない14例と、それぞれの対応版を実行できる。契約違反の `violated` が5例、未対応・情報不足の `unknown` が9例である。
 
 ```sh
 just layout-rejections
@@ -21,17 +21,17 @@ just layout evals/results/layout-rejections/content-box/reject/app.isle \
 | ID | 拒否される記述・条件 | 診断 | 対応版 |
 |---|---|---|---|
 | float | float:left | E_LAYOUT_FLOAT | float:none |
-| flex | container が display:flex | E_LAYOUT_CONTAINER | Grid にする |
+| flex | display:flex の item が初期値(flex:0 1 auto) | U_LAYOUT_FLEX | flex:1 1 0 と min-width:0 で伸縮 item にする |
 | content-box | width:100% + padding + content-box | E_LAYOUT_ITEM_SIZE | border-box を保つ |
 | block-height | 必要高さ200pxに row が100px | E_LAYOUT_CONTENT | row に200pxを与える |
 | wrapping | wrap:anywhere と white-space:nowrap | E_LAYOUT_WRAP | CSS と契約を一致させる |
 | container-breakpoint | 616px必要なのに600pxから二列 | E_LAYOUT_CONTENT | 616pxから切り替える |
-| intrinsic-fr | intrinsic minimum を持つ1fr | U_LAYOUT_GEOMETRY | この例を minmax(0,1fr) で書く |
+| intrinsic-fr | min-content を最小にする track(minmax(min-content,1fr)) | U_LAYOUT_GEOMETRY | この例を minmax(0,1fr) で書く |
 | css-variable | 継承元・値が不明の var(--size) | U_LAYOUT_VARIABLE | この例の値320pxを明示する。定義済みの変数は静的解決できる |
 | inherit-boundary | inherit の祖先情報が不足 | U_LAYOUT_GEOMETRY | 実在する html/body を入力する |
 | generated-content | content で pseudo box を生成 | U_LAYOUT_CSS | 実 DOM の leaf として記述する |
 | nested-layer | layer の階層 | U_LAYOUT_LAYER | 小例を flat layer で記述する |
-| revert-layer | layer rollback | U_LAYOUT_CSS | 小例の意図する値を明示する |
+| revert-layer | !important の layer rollback | U_LAYOUT_CSS | 小例の意図する値を明示する |
 | missing-auto-height | text の自動高さが不明 | U_LAYOUT_GEOMETRY | trusted な exact 高さを入力する |
 | percentage-height-cycle | 自動高さと子の高さ50%が循環 | U_LAYOUT_GEOMETRY | 親と row に definite な高さを与える |
 

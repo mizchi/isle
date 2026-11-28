@@ -1,1 +1,1 @@
-export * from '../packages/css-verifier/src/layout-contract.mjs';
+export * from 'veriss/src/layout-contract.mjs';

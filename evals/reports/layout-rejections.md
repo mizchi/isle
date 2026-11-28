@@ -11,7 +11,7 @@ just layout-rejections container-breakpoint
 
 ## 検査対象
 
-violated は float、Flex container、content-box による幅超過、高さ不足、折り返し契約との矛盾、container breakpoint の6例。unknown は通常の1fr、値域不明のCSS variable、祖先不足、生成pseudo box、nested layer、revert-layer、自動高さの契約不足、percentage height の循環の8例である。
+violated は float、Flex container、content-box による幅超過、高さ不足、折り返し契約との矛盾、container breakpoint の6例。unknown は min-content を最小にする track、値域不明のCSS variable、祖先不足、生成pseudo box、nested layer、!important の revert-layer、自動高さの契約不足、percentage height の循環の8例である。
 
 container breakpoint は `[632, 648)` の反例と開いた上端を照合する。対応版では検査する viewport 範囲を狭めない。対応版は書き方や情報の補い方の例であり、任意のCSSの意味保存変換ではない。各シナリオにその差を記録した。
 
