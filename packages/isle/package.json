@@ -25,7 +25,9 @@
     "build:list": "vite build --config examples/list/vite.config.mjs",
     "test:e2e": "playwright test",
     "dev:modules": "vite --config examples/modules/vite.config.mjs",
-    "build:modules": "vite build --config examples/modules/vite.config.mjs"
+    "build:modules": "vite build --config examples/modules/vite.config.mjs",
+    "dev:children": "vite --config examples/children/vite.config.mjs",
+    "build:children": "vite build --config examples/children/vite.config.mjs"
   },
   "dependencies": {
     "@tsrx/core": "0.13.3",

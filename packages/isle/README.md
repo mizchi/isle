@@ -55,7 +55,7 @@ export function Counter({ initial }: { initial: number }) @{
 | handler を持つ（resumable） | 自分の root と snapshot を持ち、id は親の id から作る（`p.1`）。親とは別に再開する | props は親の track を読めない（`E_ISLE_COMPONENT_CAPTURE`）。親が描き直す block の中に置けない |
 | handler を持たない | 親の HTML に展開する。props が親の track を読むと親の region になり、client module が子の関数を持つ | 親の track を受けるなら setup を持てない（`E_ISLE_COMPONENT_REGION`） |
 
-children、spread、`on*`、`key`、`ref` を component に渡すこと、未定義の component、互いを描く循環は診断です。
+spread、`on*`、`key`、`ref`、`children` 属性を component に渡すこと、未定義の component、互いを描く循環は診断です。
 Vite plugin は mount から辿れる resumable な component の chunk だけを読み込みます。
 
 `.tsrx` の import は相対 path で書きます。compiler は import 先から先に compile し（`compileModules`）、import 先の
@@ -64,6 +64,34 @@ import 先の server module を import し、browser が描き直す静的な子
 import 先の scope 付きの CSS は page の `<style data-isle>` に入ります。循環する import（`E_ISLE_IMPORT_CYCLE`）、
 無い名前（`E_ISLE_IMPORT_NAME`）、相対でない path（`E_ISLE_IMPORT_PATH`）は診断です。loader は root を component
 の名前で探すので、別の module の同じ名前の component が同じ page で再開するときは build が止まります。
+
+## children
+
+component の開始タグと終了タグの間に書いた markup が `children` prop になり、子は `{children}` と書いた位置にそれを
+描きます。TSX と同じ書き方なので、`@tsrx/react` の投影で型検査が通ります（`children?: unknown` と宣言する）。
+
+```tsx
+<Frame title="Counter">
+  <output>{count.value}</output>
+  <button type="button" onClick={() => count.value++}>Add</button>
+</Frame>
+```
+
+渡した markup の更新の持ち主は**親**です。markup の式と handler は親の scope に書かれていて、読む track の値は親の
+snapshot にあります。子が持ち主になると、子は親の state を知らないので描き直せません。そのため markup の中の text
+や属性は親の binding になり、親の track が変わると、子の DOM の中にあるその部分だけが更新されます。子の要素は
+描き直しません。markup に付く scope 付きの CSS も、書いた場所である親の `<style>` のものです。
+
+子の種類で次の制約があります。
+
+- 静的な子: 親の root の中に展開されるので、渡した markup に親の track や handler があってよい。子の props が親の
+  track を読むときは、子ごと親の region になり、渡した markup も一緒に描き直す。
+- resumable な子: 子の root の中の DOM は子のものなので、渡せるのは静的な markup だけ（親の track を読む、または親の
+  handler を持つと `E_ISLE_COMPONENT_CHILDREN`）。server で一度だけ描く。
+- 子は `{children}` を 1 回だけ、`@if`、`@for`、`@switch`、`@try` の外に書く（`E_ISLE_CHILDREN_PLACE`）。block の
+  中で 2 回描くと親の印が重なり、browser で描き直すと親の表と合わなくなるため。
+- `children` は親の compiler が描いた HTML だという印（`Symbol.for('isle.html')`）を持つ値だけを HTML として書く。
+  mount の props で渡した文字列は text として escape する。`children="…"` の属性は診断。
 
 ## 早い操作
 
@@ -149,7 +177,7 @@ key と HTML が変わらない行の DOM を残します。
 
 ## 未実装
 
-- component の children、`@pending`、server action、Form、loading の戦略。
+- `@pending`、server action、Form、loading の戦略。
 - isle 用の型の投影とエディターの支援。今は `@tsrx/react` の投影を借りる（上の「型検査」）。
 - handler は module の取得後に走るので、`event.preventDefault()` は効きません（`submit` だけ loader が止めます）。
 - region の中の binding は細かく更新せず、region（`@for` なら行）ごと描き直します。

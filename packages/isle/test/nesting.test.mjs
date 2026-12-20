@@ -44,9 +44,9 @@ test('a client child takes props that do not change, outside a region that re-re
   assert.deepEqual(diagnose(`export function V({ n }: { n: number }) @{ const m = n + 1;\n <p>{m}</p> }\nexport function P() @{ let n = track(1);\n <div><button onClick={() => n.value++}>+</button><V n={n.value} /></div> }`), ['E_ISLE_COMPONENT_REGION']);
 });
 
-test('an unknown component, a cycle, children and an event on a component are diagnostics', () => {
+test('an unknown component, a cycle, a children attribute and an event on a component are diagnostics', () => {
   assert.deepEqual(diagnose(`export function P() { return <div><Missing /></div>; }`), ['E_ISLE_COMPONENT_UNKNOWN']);
   assert.deepEqual(diagnose(`export function A() { return <div><B /></div>; }\nexport function B() { return <div><A /></div>; }`), ['E_ISLE_COMPONENT_CYCLE']);
-  assert.deepEqual(diagnose(child + `export function P() { return <div><C n={1}><p/></C></div>; }`), ['E_ISLE_COMPONENT_CHILDREN']);
+  assert.deepEqual(diagnose(child + `export function P() { return <div><C n={1} children="x" /></div>; }`), ['E_ISLE_COMPONENT_PROPS']);
   assert.deepEqual(diagnose(child + `export function P() { return <div><C n={1} onClick={() => {}} /></div>; }`), ['E_ISLE_COMPONENT_PROPS']);
 });

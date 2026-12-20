@@ -22,6 +22,10 @@ export const HELPERS = [
   `const $attr=(n,v)=>v==null||v===false?'':v===true?' '+n+'=""':' '+n+'="'+$esc(v)+'"';`,
   `const $cls=(v,x)=>{const c=v==null||typeof v==='boolean'?'':String(v);return c?c+' '+x:x};`,
   `const $key=(seen,key)=>{if(seen.has(key))throw new Error('isle: duplicate key '+String(key));seen.add(key);return key};`,
+  // Children are HTML the parent's code rendered; the mark is a registered symbol, so it holds across modules and no
+  // JSON or string a page receives can carry it. Anything else given as children is text.
+  `const $html=s=>({[Symbol.for('isle.html')]:s});`,
+  `const $kids=v=>v!=null&&typeof v==='object'&&Symbol.for('isle.html') in v?v[Symbol.for('isle.html')]:$txt(v);`,
 ].join('\n');
 /** Only the server module serializes a snapshot; `<` is escaped so the JSON cannot close its script element. */
 export const SERVER_HELPERS = `let $n=0;const $json=v=>JSON.stringify(v).replace(/</g,'\\u003c').replace(/\\u2028/g,'\\\\u2028').replace(/\\u2029/g,'\\\\u2029');`;
@@ -174,6 +178,13 @@ export function generateComponent(component, source, options, diagnostics, world
       }
       case 'JSXExpressionContainer': {
         if (node.expression.type === 'JSXEmptyExpression') return { code: '', deps: new Set(), compiled: [] };
+        if (isChildren(node.expression, ctx.loops)) {
+          // The parent's markers and handlers may be in the children: rendered twice or re-rendered here, they would
+          // no longer match the parent's table.
+          if (!ctx.top) fail(node, 'E_ISLE_CHILDREN_PLACE', 'Write `{children}` once, outside @if, @for, @switch and @try.');
+          const { compiled } = pureIn(node.expression, ctx.loops);
+          return { code: `$h+=$kids(${compiled.code});`, deps: new Set(), compiled: [] };
+        }
         const { compiled, deps } = pureIn(node.expression, ctx.loops);
         if (ctx.top && deps.size) {
           const id = markers++;
@@ -190,6 +201,16 @@ export function generateComponent(component, source, options, diagnostics, world
         fail(node, 'E_ISLE_TEMPLATE', `\`${node.type}\` is not supported in an isle template yet.`);
         return { code: '', deps: new Set(), compiled: [] };
     }
+  };
+
+  const isChildren = (expression, loops) => {
+    if (expression.type === 'Identifier') {
+      const binding = loops.has(expression.name) ? null : env.get(expression.name);
+      return binding?.kind === 'prop' && binding.key === 'children';
+    }
+    return expression.type === 'MemberExpression' && !expression.computed && expression.object.type === 'Identifier'
+      && expression.property.type === 'Identifier' && expression.property.name === 'children'
+      && !loops.has(expression.object.name) && env.get(expression.object.name)?.kind === 'props';
   };
 
   // A control-flow block is a region: when it reads no state its HTML is written inline; when it does, it is a
@@ -410,15 +431,13 @@ export function generateComponent(component, source, options, diagnostics, world
     const none = { code: '', deps: new Set(), compiled: [] };
     if (!world.components.has(name)) return fail(node, 'E_ISLE_COMPONENT_UNKNOWN', `\`${name}\` is not a component of this module or of a .tsrx module it imports.`), none;
     if (!uses.includes(name)) uses.push(name);
-    if (node.children.some(c => c.type !== 'JSXText' || jsxText(c.value))) {
-      return fail(node, 'E_ISLE_COMPONENT_CHILDREN', 'Passing children to a component is not supported yet.'), none;
-    }
+    const kids = node.children.filter(c => c.type !== 'JSXText' || jsxText(c.value));
     const entries = [];
     const deps = new Set();
     const compiled = [];
     for (const attr of node.openingElement.attributes) {
-      if (attr.type !== 'JSXAttribute' || attr.name.type !== 'JSXIdentifier' || /^on[A-Z]/.test(attr.name.name) || ['key', 'ref'].includes(attr.name.name)) {
-        fail(attr, 'E_ISLE_COMPONENT_PROPS', 'A component takes named props with values; spreads, events, key and ref are not supported.');
+      if (attr.type !== 'JSXAttribute' || attr.name.type !== 'JSXIdentifier' || /^on[A-Z]/.test(attr.name.name) || ['key', 'ref', 'children'].includes(attr.name.name)) {
+        fail(attr, 'E_ISLE_COMPONENT_PROPS', 'A component takes named props with values; spreads, events, key, ref and a children attribute (write the markup between the tags) are not supported.');
         continue;
       }
       const value = attr.value;
@@ -433,15 +452,36 @@ export function generateComponent(component, source, options, diagnostics, world
       for (const d of prop.deps) deps.add(d);
       entries.push(`${str(attr.name.name)}:(${prop.compiled.code})`);
     }
+    // Children are the parent's markup: their expressions and handlers are the parent's, and so are the bindings in
+    // them. The child receives their HTML and writes it where it says {children}.
+    const region = ctx.top && deps.size > 0;
+    const resumable = world.resumable(name);
+    const kidsCtx = region || resumable ? { ...ctx, top: false, calls: new Set(), boundary: [] } : ctx;
+    const handlersBefore = nextHandler;
+    const children = kids.length ? emitNodes(kids, kidsCtx) : null;
+    if (children) {
+      entries.push(`"children":$html((()=>{let $h='';${children.code}return $h;})())`);
+      compiled.push(...children.compiled);
+      if (resumable && (children.deps.size || nextHandler !== handlersBefore)) {
+        fail(node, 'E_ISLE_COMPONENT_CHILDREN', `\`${name}\` resumes on its own, and markup inside it is its own: its children cannot read a track or handle an event of this component.`);
+      }
+      if (kidsCtx !== ctx) {
+        for (const c of kidsCtx.calls) ctx.calls.add(c);
+        ctx.boundary.push(...kidsCtx.boundary);
+      }
+      if (region || !ctx.top) for (const d of children.deps) deps.add(d);
+    }
     const props = `{${entries.join(',')}}`;
-    if (world.resumable(name)) {
+    if (resumable) {
       if (deps.size) fail(node, 'E_ISLE_COMPONENT_CAPTURE', `\`${name}\` resumes on its own; pass it values that do not change in the browser.`);
       ctx.boundary.push(node);
       return { code: `$h+=${name}(${props},{id:$id+'.'+(++$cn)});`, deps: new Set(), compiled };
     }
     ctx.calls.add(name);
     const code = `$h+=${name}(${props});`;
-    if (!(ctx.top && deps.size)) return { code, deps, compiled };
+    if (!region) return { code, deps, compiled };
+    if (kidsCtx.boundary.length) fail(kidsCtx.boundary[0], 'E_ISLE_COMPONENT_REGION', 'A client component inside a block that changes in the browser is not supported yet; place it outside.');
+    for (const c of kidsCtx.calls) needInClient(c, node);
     needInClient(name, node);
     const id = markers++;
     bindings.push({ id, kind: 'if', attr: null, deps: [...deps], fn: `function $r${id}($S,$P,$K){let $h='';${code}return [0,$h];}` });
