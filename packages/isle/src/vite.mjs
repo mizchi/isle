@@ -24,6 +24,7 @@ export function isle(options) {
   const { entry, mounts = [], contracts = 'strip', check } = options;
   /** @type {import('vite').ViteDevServer | undefined} */
   let server;
+  let building = false;
   const cache = new Map();
   const compiled = (file, source) => {
     const hit = cache.get(file);
@@ -72,7 +73,7 @@ export function isle(options) {
   return [transform, {
     name: 'isle',
     // Every isle chunk is a leaf, so the preload helper and its polyfill would only add bytes to the entry.
-    config: () => ({ build: { modulePreload: false } }),
+    config: (_, env) => { building = env.command === 'build'; return { build: { modulePreload: false } }; },
     configureServer(s) { server = s; },
     resolveId(id) { return id === ENTRY ? RESOLVED_ENTRY : undefined; },
     async load(id) {
@@ -80,8 +81,13 @@ export function isle(options) {
       const result = compiled(entry, await readFile(entry, 'utf8'));
       const resumed = [...new Set(mounts.map(m => m.component))].filter(name => result.client[name]);
       const events = [...new Set(resumed.flatMap(name => result.handlers[name].map(h => h.event).filter(Boolean)))];
-      const chunks = resumed.map(name => `${JSON.stringify(name)}:[()=>import(${JSON.stringify(`${entry}?isle=client&c=${name}`)}),[${
-        result.handlers[name].map(h => `()=>import(${JSON.stringify(`${entry}?isle=h&c=${name}&h=${h.id}`)})`).join(',')}]]`);
+      // In a build each chunk is emitted and imported by its URL: Vite wraps a plain dynamic import in a preload
+      // helper of about 2.5 kB, which would outweigh the loader.
+      const load = id => (building
+        ? `()=>import(/* @vite-ignore */ import.meta.ROLLUP_FILE_URL_${this.emitFile({ type: 'chunk', id, preserveSignature: 'strict' })})`
+        : `()=>import(${JSON.stringify(id)})`);
+      const chunks = resumed.map(name => `${JSON.stringify(name)}:[${load(`${entry}?isle=client&c=${name}`)},[${
+        result.handlers[name].map(h => load(`${entry}?isle=h&c=${name}&h=${h.id}`)).join(',')}]]`);
       return `import{start}from${JSON.stringify(LOADER)};start({${chunks.join(',')}},${JSON.stringify(events)});`;
     },
     transformIndexHtml: {
