@@ -1,0 +1,121 @@
+// The browser side of isle. Nothing of a component runs until its first event: then the loader fetches the
+// component's client module and the handler's module together, reads the snapshot the server wrote, runs the
+// handler, and recomputes only the bindings that read a track the handler touched. The setup never runs here.
+
+/** @typedef {[() => Promise<any>, (() => Promise<any>)[]]} ComponentChunks */
+
+const roots = new WeakMap();
+
+/**
+ * @param {Record<string, ComponentChunks>} components
+ * @param {string[]} events
+ */
+export function start(components, events) {
+  const listener = event => dispatch(event, components);
+  for (const type of events) document.addEventListener(type, listener);
+}
+
+function dispatch(event, components) {
+  let el = event.target instanceof Element ? event.target : event.target?.parentElement;
+  for (; el; el = el.parentElement) {
+    const entries = el.getAttribute('data-isle-on')?.split(' ');
+    const at = entries?.findIndex(entry => entry.startsWith(event.type + ':')) ?? -1;
+    if (at < 0) continue;
+    // The handler runs after its module arrives, too late to cancel the default; a form is not submitted twice.
+    if (event.type === 'submit') event.preventDefault();
+    const captures = el.hasAttribute('data-isle-c') ? JSON.parse(el.getAttribute('data-isle-c'))[at] : [];
+    run(el.closest('[data-isle]'), +entries[at].slice(event.type.length + 1), captures, event, components);
+  }
+}
+
+function run(root, handler, captures, event, components) {
+  let state = roots.get(root);
+  if (!state) {
+    const [name, id] = root.getAttribute('data-isle').split(' ');
+    const [s, p, k] = JSON.parse(document.querySelector(`script[data-isle-s="${CSS.escape(id)}"]`).textContent);
+    state = { name, s, p, k, queue: Promise.resolve(), marks: new Map() };
+    roots.set(root, state);
+  }
+  const [client, handlers] = components[state.name];
+  // Events on one root run in order, each after the previous one's update.
+  state.queue = state.queue.then(async () => {
+    const [mod, h] = await Promise.all([client(), handlers[handler]()]);
+    const old = structuredClone(state.s);
+    await h.default(state.s, state.p, state.k, captures, event);
+    update(root, state, mod, new Set(mod.w[handler]), old);
+  }).catch(reportError);
+}
+
+function update(root, state, mod, touched, old) {
+  const { s, p, k } = state;
+  for (const [deps, kind, id, attr, fn] of mod.b) {
+    if (!deps.some(d => touched.has(d))) continue;
+    if (kind === 'a') { setAttribute(element(root, id), attr, fn(s, p, k)); continue; }
+    const start = mark(root, state, id), end = closing(start, `]${id}`);
+    if (kind === 't') {
+      const text = fn(s, p, k);
+      if (text !== fn(old, p, k)) replace(start, end, [document.createTextNode(text)]);
+    } else if (kind === 'i') {
+      const html = fn(s, p, k)[1];
+      if (html !== fn(old, p, k)[1]) replace(start, end, parse(html));
+    } else {
+      rows(start, end, id, fn(old, p, k), fn(s, p, k));
+    }
+  }
+}
+
+/** Keeps the DOM of each row whose key and HTML are unchanged, builds the others, and puts all in the new order. */
+function rows(start, end, id, before, after) {
+  const dom = [];
+  for (let node = start.nextSibling; node && node !== end; node = node.nextSibling) {
+    if (node.nodeType === 8 && node.data === `(${id}`) dom.push([]);
+    dom.at(-1)?.push(node);
+  }
+  if (dom.length !== before.length) return replace(start, end, parse(after.map(r => r[1]).join('')));
+  const kept = new Map(before.map(([key, html], i) => [key, { html, nodes: dom[i] }]));
+  const next = after.map(([key, html]) => {
+    const row = kept.get(key);
+    if (row && row.html === html) { kept.delete(key); return row.nodes; }
+    return parse(html);
+  });
+  for (const row of kept.values()) for (const node of row.nodes) node.remove();
+  for (const nodes of next) end.before(...nodes);
+}
+
+function mark(root, state, id) {
+  let node = state.marks.get(id);
+  if (node?.isConnected) return node;
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_COMMENT);
+  while ((node = walker.nextNode())) if (node.data === `[${id}`) break;
+  state.marks.set(id, node);
+  return node;
+}
+
+function closing(start, data) {
+  let node = start.nextSibling;
+  while (!(node.nodeType === 8 && node.data === data)) node = node.nextSibling;
+  return node;
+}
+
+function replace(start, end, nodes) {
+  while (start.nextSibling !== end) start.nextSibling.remove();
+  end.before(...nodes);
+}
+
+function parse(html) {
+  const template = document.createElement('template');
+  template.innerHTML = html;
+  return [...template.content.childNodes];
+}
+
+function element(root, id) {
+  const selector = `[data-isle-b~="${id}"]`;
+  return root.matches(selector) ? root : root.querySelector(selector);
+}
+
+const PROPERTIES = new Set(['value', 'checked', 'selected', 'disabled']);
+function setAttribute(el, name, value) {
+  if (value == null || value === false) el.removeAttribute(name);
+  else el.setAttribute(name, value === true ? '' : String(value));
+  if (PROPERTIES.has(name)) el[name] = name === 'value' ? (value == null || value === false ? '' : String(value)) : value != null && value !== false;
+}

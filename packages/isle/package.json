@@ -5,13 +5,22 @@
   "type": "module",
   "description": "A resumable UI library compiled from TSRX, with layout contracts checked by veriss.",
   "exports": {
-    ".": "./src/index.mjs",
+    ".": {
+      "types": "./src/index.d.mts",
+      "default": "./src/index.mjs"
+    },
     "./compiler": "./src/compiler/index.mjs",
     "./loader": "./src/runtime/loader.mjs",
-    "./vite": "./src/vite.mjs"
+    "./vite": "./src/vite.mjs",
+    "./check": "./src/check.mjs"
   },
   "scripts": {
-    "test": "node --test test/*.test.mjs"
+    "test": "node --test test/*.test.mjs",
+    "dev:counter": "vite --config examples/counter/vite.config.mjs",
+    "build:counter": "vite build --config examples/counter/vite.config.mjs",
+    "dev:list": "vite --config examples/list/vite.config.mjs",
+    "build:list": "vite build --config examples/list/vite.config.mjs",
+    "test:e2e": "playwright test"
   },
   "dependencies": {
     "@tsrx/core": "0.13.3"
@@ -19,5 +28,10 @@
   "peerDependencies": {
     "vite": "^8.3.5"
   },
-  "engines": { "node": ">=24" }
+  "engines": {
+    "node": ">=24"
+  },
+  "bin": {
+    "isle": "./src/cli.mjs"
+  }
 }
