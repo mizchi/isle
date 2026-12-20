@@ -38,16 +38,27 @@ test('children of a client child are static; {children} is written once, outside
   assert.deepEqual(diagnose(`export function F({ children }: { children?: unknown }) @{\n <div>{children}</div>\n}\nexport function P() { return <main><F children="x" /></main>; }`), ['E_ISLE_COMPONENT_PROPS']);
 });
 
-test('veriss verifies Frame and Toggle; the page is Unknown only for the components it renders', async () => {
+test('veriss checks Page through the summaries of Frame and Toggle, which it reads from their modules', async () => {
   const { checkWithVeriss } = await import('../src/check.mjs');
   const dir = fileURLToPath(new URL('../examples/children/', import.meta.url));
-  const verdictOf = (name, component) => checkWithVeriss({ file: name, source: readFileSync(`${dir}${name}`, 'utf8'), mounts: [{ component }] });
-  for (const name of ['Frame', 'Toggle']) {
-    const verdict = await verdictOf(`${name}.tsrx`, name);
-    assert.equal(verdict.status, 'verified', `${name}\n${verdict.report}`);
-  }
+  const resolve = file => { try { return readFileSync(`${dir}${file}`, 'utf8'); } catch { return undefined; } };
+  const verdictOf = (name, component) => checkWithVeriss({ file: name, source: readFileSync(`${dir}${name}`, 'utf8'), mounts: [{ component }], resolve });
+  const reasons = verdict => new Set(verdict.report.split('\n').map(line => /\b(U_[A-Z_]+)\b/.exec(line)?.[1]).filter(Boolean));
+  // Frame and Toggle are judged without knowing what is passed to them: their widths are an obligation on the caller,
+  // and what depends on the children's size (Frame's heights, Toggle's grid of children) stays Unknown.
+  const frame = await verdictOf('Frame.tsrx', 'Frame');
+  assert.equal(frame.status, 'unknown', frame.report);
+  assert.match(frame.report, /OBLIGATION.*viewport - 16px/);
+  assert.deepEqual([...reasons(frame)], ['U_LAYOUT_SLOT_SIZE'], frame.report);
+  const toggle = await verdictOf('Toggle.tsrx', 'Toggle');
+  assert.deepEqual([...reasons(toggle)], ['U_LAYOUT_SLOT_SIZE'], toggle.report);
+  // Page uses their summaries: no child is left unread, and the verdict names the summaries it depends on.
   const page = await verdictOf('Page.tsrx', 'Page');
-  assert.equal(page.status, 'unknown', page.report);
-  const reasons = new Set(page.report.split('\n').map(line => /\b(U_[A-Z_]+)\b/.exec(line)?.[1]).filter(Boolean));
-  assert.deepEqual([...reasons], ['U_TSRX_CHILD_COMPONENT'], page.report);
+  assert.notEqual(page.status, 'verified', page.report);
+  assert.ok(!reasons(page).has('U_TSRX_CHILD_COMPONENT'), page.report);
+  assert.deepEqual(page.dependencies.map(d => `${d.file}#${d.component}`).sort(), ['Frame.tsrx#Frame', 'Toggle.tsrx#Toggle']);
+  assert.ok(page.dependencies.every(d => /^[0-9a-f]{16,}$/.test(d.fingerprint)), JSON.stringify(page.dependencies));
+  // Without a resolver the imported components stay Unknown, never verified.
+  const alone = await checkWithVeriss({ file: 'Page.tsrx', source: readFileSync(`${dir}Page.tsrx`, 'utf8'), mounts: [{ component: 'Page' }] });
+  assert.ok(reasons(alone).has('U_TSRX_CHILD_COMPONENT'), alone.report);
 });

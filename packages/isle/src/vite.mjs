@@ -2,6 +2,7 @@
 // `?isle=pure&c=…`) with the .tsrx modules they import, renders the
 // mounts into `<!--isle:ssr-->` of index.html, inlines the scoped CSS, and adds the loader entry when a mount resumes.
 
+import { readFileSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { runnerImport } from 'vite';
 import { compileModules, formatDiagnostics, resumableIn } from './compiler/graph.mjs';
@@ -17,7 +18,7 @@ const LOADER = new URL('./runtime/loader.mjs', import.meta.url).pathname;
  *   entry: string,
  *   mounts?: Mount[],
  *   contracts?: 'strip' | 'keep',
- *   check?: (input: { file: string, source: string, mounts: Mount[] }) => Promise<{ ok: boolean, report?: string }>,
+ *   check?: (input: { file: string, source: string, mounts: Mount[], resolve: (file: string) => string | undefined }) => Promise<{ ok: boolean, report?: string }>,
  * }} IsleOptions
  */
 
@@ -74,7 +75,9 @@ export function isle(options) {
     if (check) {
       // The component's own <style> is read from the source by the check: result.css is that CSS scoped by isle, with
       // isle's class names, which the check's markup does not carry.
-      const verdict = await check({ file: entry, source, mounts });
+      // The modules the entry imports, as Vite has them, so the check reads the components they define.
+      const resolve = f => modules.get(f)?.source ?? (() => { try { return readFileSync(f, 'utf8'); } catch { return undefined; } })();
+      const verdict = await check({ file: entry, source, mounts, resolve });
       if (!verdict.ok) throw new Error(`isle: the layout check did not pass\n${verdict.report ?? ''}`);
     }
     const module = server

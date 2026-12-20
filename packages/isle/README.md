@@ -116,8 +116,12 @@ scope が付く要素は、isle の出力と veriss-tsrx の状態で同じで�
 Vite plugin では `isle({ check: checkWithVeriss })`（`isle/check`）で build の gate になり、verified 以外で build が止まります。
 2026-12-21 の時点で、counter、list、choice、resume は verified です。それぞれ、壊した対照が violated になることも確かめて
 います（counter では操作の列を 200px に固定すると E_LAYOUT_TRACKS、output の前に状態で出入りする段落を置くと
-E_LAYOUT_NOSHIFT）。nested（同じ module の子 component）も verified です。別の module から import した子と children は、veriss ではまだ
-`U_TSRX_CHILD_COMPONENT` の Unknown です（modules と children の Page）。
+E_LAYOUT_NOSHIFT）。nested（同じ module の子 component）も verified です。別の module から import した子は、veriss がその module を読み、子を一つずつ要約してから、親が子に与える幅と
+渡す children を要約と照合します（veriss の ADR 0031）。`isle layout` と Vite plugin の `check` は import 先を読む
+`resolve` を渡し、`checkWithVeriss` の結果の `dependencies` に、判定が依存した子の要約（file、component、fingerprint）が
+並びます。children を描く Frame は、渡される children が「viewport - 16px」の幅に収まることを義務として報告し、その
+義務は Page の側で検査されます。2026-12-21 の時点で、modules と children の Page は Unknown です。子の高さが要約にない
+こと、Toggle が children を grid の item として受けること、Panel が Badge を幅の決まらない列に置くことが理由です。
 veriss が判定できるように、操作の行は inline に並べず grid にしています（inline の行は font なしでは baseline が
 分からず Unknown になります）。
 

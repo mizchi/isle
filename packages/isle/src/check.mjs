@@ -23,24 +23,31 @@ const rank = { verified: 0, unknown: 1, violated: 2 };
 
 /**
  * `css` is a stylesheet from outside the component (the page's); the component's own `<style>` is read from `source`.
+ * `resolve` (a path, as `file` and the imports name it, to its source or undefined) lets veriss read the .tsrx modules
+ * `file` imports: their components are summarized and the mounted ones checked against those summaries (veriss ADR
+ * 0031). Without it an imported component stays Unknown. `dependencies` lists the summaries the verdict rests on.
  * @param {{ file: string, source: string, css?: string, mounts: { component: string, props?: object }[],
- *   viewport?: { min: number, max: number, height?: { min: number, max: number } } }} input
- * @returns {Promise<{ ok: boolean, status: 'verified' | 'violated' | 'unknown', report: string }>}
+ *   viewport?: { min: number, max: number, height?: { min: number, max: number } },
+ *   resolve?: (file: string) => string | undefined }} input
+ * @returns {Promise<{ ok: boolean, status: 'verified' | 'violated' | 'unknown', report: string,
+ *   dependencies: { component: string, file: string, fingerprint: string }[] }>}
  */
-export async function checkWithVeriss({ file, source, css = '', mounts, viewport = { min: 320, max: 1280, height: { min: 480, max: 900 } } }) {
-  if (!mounts?.length) return { ok: false, status: 'unknown', report: `${file}: no component is mounted, so nothing was checked.` };
+export async function checkWithVeriss({ file, source, css = '', mounts, viewport = { min: 320, max: 1280, height: { min: 480, max: 900 } }, resolve }) {
+  if (!mounts?.length) return { ok: false, status: 'unknown', report: `${file}: no component is mounted, so nothing was checked.`, dependencies: [] };
+  const dependencies = new Map();
   let status = 'verified';
   const messages = [];
   // A component is checked once, whatever props its mounts give: the states cover every value its prop types allow.
   for (const component of new Set(mounts.map(m => m.component))) {
     let result;
     try {
-      result = analyzeTsrx(source, { ...defaults, file, target: 'isle', component, pageCSS, ...(css ? { css } : {}), viewport });
+      result = analyzeTsrx(source, { ...defaults, file, target: 'isle', component, pageCSS, ...(css ? { css } : {}), viewport, ...(resolve ? { resolve } : {}) });
     } catch (error) {
       status = worse(status, 'unknown');
       messages.push({ file, severity: 'warning', code: 'W_LINT_ANALYSIS_FAILED', message: `veriss failed on ${component}, so it was not checked: ${error?.message ?? error}` });
       continue;
     }
+    for (const d of result.dependencies ?? []) dependencies.set(`${d.file}#${d.component}`, d);
     const found = lint(result, { file, source });
     messages.push(...found);
     // An error is a violation even when other states are Unknown; otherwise anything Unknown keeps the verdict open.
@@ -48,7 +55,7 @@ export async function checkWithVeriss({ file, source, css = '', mounts, viewport
       : result.status === 'verified' && !(result.unknowns?.length) ? 'verified' : 'unknown';
     status = worse(status, verdict);
   }
-  return { ok: status === 'verified', status, report: formatText(messages) || `${file}: no findings` };
+  return { ok: status === 'verified', status, report: formatText(messages) || `${file}: no findings`, dependencies: [...dependencies.values()] };
 }
 
 const worse = (a, b) => (rank[b] > rank[a] ? b : a);

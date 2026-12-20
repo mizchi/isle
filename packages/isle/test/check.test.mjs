@@ -66,11 +66,16 @@ test('isle layout checks a file\'s components and exits 1 on a violation, 0 when
   const fixed = run(write('Fixed.tsrx', banner('max-width')), 'Banner');
   assert.equal(fixed.status, 0, fixed.stdout + fixed.stderr);
   assert.match(fixed.stdout, /verified/);
-  write('Row.tsrx', 'export function Row({ text }: { text: string }) { return <li>{text}</li>; }');
-  const open = run(write('Open.tsrx', `import { Row } from './Row.tsrx';
-export function Wide({ items }: { items: string[] }) @{
-  <ul>@for (const item of items; key item) { <Row text={item} /> }</ul>
-}`), 'Wide');
+  // An imported child is read through its summary; one placed in an auto column asks for its own width, which a
+  // summary does not give, so the file stays Unknown.
+  write('Tag.tsrx', 'export function Tag() @{ <div class="tag">new</div> }');
+  const open = run(write('Open.tsrx', `import { Tag } from './Tag.tsrx';
+export function Bar() @{
+  <div class="bar">
+    <Tag />
+    <style>.bar { display: grid; grid-template-columns: auto; }</style>
+  </div>
+}`), 'Bar');
   assert.equal(open.status, 3, open.stdout + open.stderr);
   assert.match(open.stdout, /unknown/);
 });
