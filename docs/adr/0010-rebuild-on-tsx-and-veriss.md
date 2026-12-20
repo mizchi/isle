@@ -1,6 +1,6 @@
 # ADR 0010: TSX の部分集合と veriss で作り直す
 
-状態: Proposed（2026-12-20）。構文の案を確認してから実装する。
+状態: Accepted（2026-12-20）。
 
 ## 背景
 
@@ -105,15 +105,16 @@ server action と schema / Form、widget（Web Components）、resource の寿�
 固まってから一つずつ足す。旧実装は `main` の履歴に残し、作り直しは `rebuild/tsx` で進める。核が examples の
 counter と control-flow 相当を動かせた時点で `main` に置き換える。
 
-## 未決（実装の前に決めること）
+### 6. client の区別、handler、production の `data-veriss`（2026-12-20 に決定）
 
-- **client / server の区別。** 旧実装は `client component` を明示し、state やイベントから実行側を推論しない原則だった。
-  案は (a) ファイル先頭の `'use client'`、(b) signal か handler を持つ component を client と推論、のどちらか。
-  (a) は明示の原則を保ち、(b) は書く量が少ない。
-- **handler の書き方。** 案は `onClick={() => …}` の inline だけにするか、`const inc = () => …` の名前付きも許すか。
-  名前付きは chunk の名前に使えるが、本文の文を許す範囲が広がる。
-- **`data-veriss` の production での扱い。** 既定で取り除く案にしたが、実行時の `veriss/runtime`（layout shift の
-  帰属）を使う利用者は残したい。設定で残せるようにするか。
+- **client は推論する。** `createSignal` か `on*` の handler を持つ component を client（browser で再開する）とし、
+  持たないものは HTML だけにする。旧実装の「明示する」原則は変えるので、どちらになったかはコンパイラの `explain`
+  で必ず見せる。
+- **handler は inline と名前付きの両方を許す。** `onClick={() => …}` に加え、component 本文の
+  `const inc = () => …` も書ける。名前は chunk の名前と診断に使う。本文に許す文は、signal、memo、関数の `const`
+  宣言と、最後の `return` だけにする。
+- **production の HTML から `data-veriss` を既定で取り除く。** 実行時の `veriss/runtime` で layout shift を noshift
+  の名前に結び付ける利用者のために、Vite plugin の option で残せるようにする。
 
 ## 検証
 
