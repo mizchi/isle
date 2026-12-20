@@ -63,6 +63,24 @@ Vite plugin は mount から辿れる resumable な component の chunk だけ�
 を付けてから溜めた event を順に流すので、client module が届く前のクリックも失われず、1 回ずつ反映されます
 （`e2e/early-events.spec.mjs`）。`submit` だけは溜めるときに `preventDefault` します。
 
+## レイアウトの検査
+
+`isle layout <file.tsrx> [Component…]` は、veriss-tsrx の isle 方言で各 component の状態を展開し、veriss で viewport の
+幅ごとに検査します。`@for` の item は値として読み、track で切り替わる分岐はそれぞれ状態になります。exit は verified で
+0、violated で 1、Unknown で 3 です。Unknown は合格ではなく、誤りが見つかったわけでもないので、別の値にしています。
+
+```sh
+pnpm exec isle layout examples/counter/Counter.tsrx
+```
+
+検査の option は `veriss-tsrx --target isle` の既定と同じです（border-box、UA の margin なし、16px の既定の font size）。
+component の `<style>` は source から読みます。isle の compiler が scope を付けた CSS は class 名が TSRX と違うので渡しません。
+scope が付く要素は、isle の出力と veriss-tsrx の状態で同じであることを counter で確かめました。
+
+Vite plugin では `isle({ check: checkWithVeriss })`（`isle/check`）で build の gate になり、verified 以外で build が止まります。
+2026-12-21 の時点で examples はどれも Unknown です。理由は、inline-level の button の行（veriss は baseline を font なしで
+求めない）、flex の中の幅の分からない文字、状態ごとに box が定まらない noshift、子 component（`U_TSRX_CHILD_COMPONENT`）です。
+
 ## 型検査
 
 `isle check` は isle の compiler の診断だけを見ます。TypeScript の型は TSRX の `tsrx-tsc`（`@tsrx/typescript-plugin`）
@@ -119,7 +137,6 @@ key と HTML が変わらない行の DOM を残します。
 
 ## 未実装
 
-- veriss での検査。`src/check.mjs` の `checkWithVeriss` は接続点で、veriss-tsrx がつながるまで Unknown を返します。
 - 別 module の component、component の children、`@pending`、server action、Form、loading の戦略。
 - isle 用の型の投影とエディターの支援。今は `@tsrx/react` の投影を借りる（上の「型検査」）。
 - handler は module の取得後に走るので、`event.preventDefault()` は効きません（`submit` だけ loader が止めます）。

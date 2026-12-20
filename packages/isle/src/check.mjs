@@ -1,10 +1,54 @@
-// Where the layout check plugs in (ADR 0010 §3). veriss-tsrx will expand the component's states and check them with
-// veriss; until it is connected the result is Unknown, and Unknown is not a pass.
+// The layout check (ADR 0010 §3): veriss-tsrx expands each mounted component's states in its isle dialect (an @for
+// item is its value) and veriss checks every state over the viewport range. Unknown is never a pass.
+import { analyzeTsrx } from 'veriss-tsrx';
+import { lint, formatText } from 'veriss-adapter-core';
+
+// The options are veriss-tsrx's CLI defaults (veriss-adapter-core's runLint), so `isle check` and `veriss-tsrx --target
+// isle` judge a component alike: a block-flow page with border-box and no UA margins, the UA's default font size and
+// colors, and placeholder text sized by the box contracts.
+const defaults = {
+  defaultFontSize: 16,
+  defaultColors: true,
+  scrollIntent: 'css',
+  sourceLines: true,
+  eachCounts: [0, 2],
+  accessibility: true,
+  integrity: true,
+  selectors: true,
+  scrollbars: [{ name: 'overlay', inlineSize: 0, blockSize: 0 }],
+  assumeText: true,
+};
+const pageCSS = '*{box-sizing:border-box;margin:0}';
+const rank = { verified: 0, unknown: 1, violated: 2 };
 
 /**
- * @param {{ file: string, source: string, css: string, mounts: { component: string, props?: object }[] }} input
+ * `css` is a stylesheet from outside the component (the page's); the component's own `<style>` is read from `source`.
+ * @param {{ file: string, source: string, css?: string, mounts: { component: string, props?: object }[],
+ *   viewport?: { min: number, max: number, height?: { min: number, max: number } } }} input
  * @returns {Promise<{ ok: boolean, status: 'verified' | 'violated' | 'unknown', report: string }>}
  */
-export async function checkWithVeriss(input) {
-  return { ok: false, status: 'unknown', report: `${input.file}: veriss-tsrx is not connected yet; the layout is not checked.` };
+export async function checkWithVeriss({ file, source, css = '', mounts, viewport = { min: 320, max: 1280, height: { min: 480, max: 900 } } }) {
+  if (!mounts?.length) return { ok: false, status: 'unknown', report: `${file}: no component is mounted, so nothing was checked.` };
+  let status = 'verified';
+  const messages = [];
+  // A component is checked once, whatever props its mounts give: the states cover every value its prop types allow.
+  for (const component of new Set(mounts.map(m => m.component))) {
+    let result;
+    try {
+      result = analyzeTsrx(source, { ...defaults, file, target: 'isle', component, pageCSS, ...(css ? { css } : {}), viewport });
+    } catch (error) {
+      status = worse(status, 'unknown');
+      messages.push({ file, severity: 'warning', code: 'W_LINT_ANALYSIS_FAILED', message: `veriss failed on ${component}, so it was not checked: ${error?.message ?? error}` });
+      continue;
+    }
+    const found = lint(result, { file, source });
+    messages.push(...found);
+    // An error is a violation even when other states are Unknown; otherwise anything Unknown keeps the verdict open.
+    const verdict = found.some(m => m.severity === 'error') ? 'violated'
+      : result.status === 'verified' && !(result.unknowns?.length) ? 'verified' : 'unknown';
+    status = worse(status, verdict);
+  }
+  return { ok: status === 'verified', status, report: formatText(messages) || `${file}: no findings` };
 }
+
+const worse = (a, b) => (rank[b] > rank[a] ? b : a);

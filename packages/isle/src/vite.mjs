@@ -16,7 +16,7 @@ const LOADER = new URL('./runtime/loader.mjs', import.meta.url).pathname;
  *   entry: string,
  *   mounts?: Mount[],
  *   contracts?: 'strip' | 'keep',
- *   check?: (input: { file: string, source: string, css: string, mounts: Mount[] }) => Promise<{ ok: boolean, report?: string }>,
+ *   check?: (input: { file: string, source: string, mounts: Mount[] }) => Promise<{ ok: boolean, report?: string }>,
  * }} IsleOptions
  */
 
@@ -61,7 +61,9 @@ export function isle(options) {
     const source = await readFile(entry, 'utf8');
     const result = compiled(entry, source);
     if (check) {
-      const verdict = await check({ file: entry, source, css: result.css, mounts });
+      // The component's own <style> is read from the source by the check: result.css is that CSS scoped by isle, with
+      // isle's class names, which the check's markup does not carry.
+      const verdict = await check({ file: entry, source, mounts });
       if (!verdict.ok) throw new Error(`isle: the layout check did not pass\n${verdict.report ?? ''}`);
     }
     const module = server

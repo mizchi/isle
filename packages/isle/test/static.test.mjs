@@ -27,7 +27,7 @@ export function L() @{
   assert.deepEqual(s, [['b']]);
 });
 
-test('until veriss-tsrx is connected the layout check is Unknown, not a pass', async () => {
+test('with no component mounted nothing is checked: Unknown, not a pass', async () => {
   const verdict = await checkWithVeriss({ file: 'A.tsrx', source: '', css: '', mounts: [] });
   assert.deepEqual([verdict.ok, verdict.status], [false, 'unknown']);
 });
