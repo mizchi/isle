@@ -23,7 +23,9 @@
     "build:counter": "vite build --config examples/counter/vite.config.mjs",
     "dev:list": "vite --config examples/list/vite.config.mjs",
     "build:list": "vite build --config examples/list/vite.config.mjs",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "dev:modules": "vite --config examples/modules/vite.config.mjs",
+    "build:modules": "vite build --config examples/modules/vite.config.mjs"
   },
   "dependencies": {
     "@tsrx/core": "0.13.3",

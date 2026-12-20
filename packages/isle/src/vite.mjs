@@ -1,9 +1,10 @@
-// The Vite plugin: compiles `.tsrx` modules (the server module, `?isle=client&c=…` and `?isle=h&c=…&h=…`), renders the
+// The Vite plugin: compiles `.tsrx` modules (the server module, `?isle=client&c=…`, `?isle=h&c=…&h=…` and
+// `?isle=pure&c=…`) with the .tsrx modules they import, renders the
 // mounts into `<!--isle:ssr-->` of index.html, inlines the scoped CSS, and adds the loader entry when a mount resumes.
 
 import { readFile } from 'node:fs/promises';
 import { runnerImport } from 'vite';
-import { compile, resumableFrom } from './compiler/index.mjs';
+import { compileModules, formatDiagnostics, resumableIn } from './compiler/graph.mjs';
 import { CAPTURE } from './runtime/loader.mjs';
 
 const ENTRY = '/@isle/entry';
@@ -27,39 +28,49 @@ export function isle(options) {
   let server;
   let building = false;
   const cache = new Map();
-  const compiled = (file, source) => {
-    const hit = cache.get(file);
-    if (hit?.source === source) return hit.result;
-    const result = compile(source, file, { contracts });
-    if (result.diagnostics.length) {
-      const text = result.diagnostics.map(d => `${file}:${d.line}:${d.column + 1} ${d.code} ${d.message}`).join('\n');
-      throw new Error(`isle: ${text}`);
-    }
-    cache.set(file, { source, result });
-    return result;
+  // A module compiles with the modules it imports; `code` is the module's text as Vite has it.
+  const graph = async (file, code) => {
+    const read = f => (f === file && code !== undefined ? Promise.resolve(code) : readFile(f, 'utf8'));
+    const out = await compileModules(file, { read, contracts, cache });
+    if (out.diagnostics.length) throw new Error(`isle: ${formatDiagnostics(out.diagnostics)}`);
+    return out.modules;
   };
 
   const transform = {
     name: 'isle:tsrx',
     enforce: /** @type {const} */ ('pre'),
-    transform(code, id) {
+    async transform(code, id) {
       const [file, query = ''] = id.split('?');
       if (!file.endsWith('.tsrx')) return;
       const params = new URLSearchParams(query);
-      const result = compiled(file, code);
+      const modules = await graph(file, code);
+      for (const dep of modules.keys()) if (dep !== file) this.addWatchFile(dep);
+      const { result } = modules.get(file);
       const kind = params.get('isle');
+      if (kind === 'pure') return { code: result.pure[params.get('c')], map: null };
       if (kind === 'client') return { code: result.client[params.get('c')] ?? 'export const b=[],w=[];', map: null };
       if (kind === 'h') return { code: result.handlers[params.get('c')][Number(params.get('h'))].code, map: null };
       return { code: result.server, map: null };
     },
   };
 
-  const resumedOf = result => resumableFrom(result, mounts.map(m => m.component));
-  const eventsOf = result => [...new Set(resumedOf(result).flatMap(name => result.handlers[name].map(h => h.event).filter(Boolean)))];
+  // What the mounts resume, across modules. The loader finds a root's component by its name, so two components that
+  // resume under one name would be confused: that is an error here.
+  const resumedOf = modules => {
+    const resumed = resumableIn(modules, entry, mounts.map(m => m.component));
+    const files = new Map();
+    for (const { file, name } of resumed) {
+      if (files.has(name) && files.get(name) !== file) throw new Error(`isle: two components named ${name} resume on this page (${files.get(name)} and ${file}); rename one.`);
+      files.set(name, file);
+    }
+    return resumed.map(r => ({ ...r, handlers: modules.get(r.file).result.handlers[r.name] }));
+  };
+  const eventsOf = modules => [...new Set(resumedOf(modules).flatMap(r => r.handlers.map(h => h.event).filter(Boolean)))];
+  const cssOf = modules => [...modules.values()].map(m => m.result.css).filter(Boolean).join('\n');
 
   const render = async () => {
-    const source = await readFile(entry, 'utf8');
-    const result = compiled(entry, source);
+    const modules = await graph(entry);
+    const { source } = modules.get(entry);
     if (check) {
       // The component's own <style> is read from the source by the check: result.css is that CSS scoped by isle, with
       // isle's class names, which the check's markup does not carry.
@@ -73,7 +84,7 @@ export function isle(options) {
       if (typeof module[mount.component] !== 'function') throw new Error(`isle: ${entry} has no component ${mount.component}`);
       return module[mount.component](mount.props ?? {}, { id: `m${i}` });
     }).join('\n');
-    return { html, result };
+    return { html, modules };
   };
 
   return [transform, {
@@ -84,29 +95,30 @@ export function isle(options) {
     resolveId(id) { return id === ENTRY ? RESOLVED_ENTRY : undefined; },
     async load(id) {
       if (id !== RESOLVED_ENTRY) return;
-      const result = compiled(entry, await readFile(entry, 'utf8'));
-      const resumed = resumedOf(result);
-      const events = eventsOf(result);
+      const modules = await graph(entry);
+      const resumed = resumedOf(modules);
+      const events = eventsOf(modules);
       // In a build each chunk is emitted and imported by its URL: Vite wraps a plain dynamic import in a preload
       // helper of about 2.5 kB, which would outweigh the loader.
       const load = id => (building
         ? `()=>import(/* @vite-ignore */ import.meta.ROLLUP_FILE_URL_${this.emitFile({ type: 'chunk', id, preserveSignature: 'strict' })})`
         : `()=>import(${JSON.stringify(id)})`);
-      const chunks = resumed.map(name => `${JSON.stringify(name)}:[${load(`${entry}?isle=client&c=${name}`)},[${
-        result.handlers[name].map(h => load(`${entry}?isle=h&c=${name}&h=${h.id}`)).join(',')}]]`);
+      const chunks = resumed.map(({ file, name, handlers }) => `${JSON.stringify(name)}:[${load(`${file}?isle=client&c=${name}`)},[${
+        handlers.map(h => load(`${file}?isle=h&c=${name}&h=${h.id}`)).join(',')}]]`);
       return `import{start}from${JSON.stringify(LOADER)};start({${chunks.join(',')}},${JSON.stringify(events)});`;
     },
     transformIndexHtml: {
       order: /** @type {const} */ ('pre'),
       async handler(html) {
-        const { html: rendered, result } = await render();
-        const resumes = resumedOf(result).length > 0;
+        const { html: rendered, modules } = await render();
+        const resumes = resumedOf(modules).length > 0;
+        const css = cssOf(modules);
         return {
           html: html.replace('<!--isle:ssr-->', () => rendered),
           tags: [
-            ...(result.css ? [{ tag: 'style', attrs: { 'data-isle': '' }, children: result.css, injectTo: /** @type {const} */ ('head') }] : []),
+            ...(css ? [{ tag: 'style', attrs: { 'data-isle': '' }, children: css, injectTo: /** @type {const} */ ('head') }] : []),
             ...(resumes ? [
-              { tag: 'script', children: CAPTURE(eventsOf(result)), injectTo: /** @type {const} */ ('head-prepend') },
+              { tag: 'script', children: CAPTURE(eventsOf(modules)), injectTo: /** @type {const} */ ('head-prepend') },
               { tag: 'script', attrs: { type: 'module', src: ENTRY }, injectTo: /** @type {const} */ ('body') },
             ] : []),
           ],

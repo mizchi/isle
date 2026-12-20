@@ -41,13 +41,14 @@ export function Counter({ initial }: { initial: number }) @{
   scope 付きの `<style>`。`@try` は block が描画中に throw したら、それまでに書いた HTML を捨てて `@catch` を描く。`<style>` は同じ子の並びとその下を選び、自分を含む要素は選ばない（TSRX の規則）。
 - `data-veriss` は既定で HTML から取り除く。`isle({ contracts: 'keep' })` で残す。
 
-これ以外（別 module の component、`@pending`、`@catch` の reset、`@finally`、spread 属性、`ref`、module 直下の文、setup の
+これ以外（`@pending`、`@catch` の reset、`@finally`、spread 属性、`ref`、module 直下の文、setup の
 他の文）は
 位置付きの診断（`E_ISLE_*`）になり、出力を作りません。
 
 ## component の入れ子
 
-同じ module の component を `<Counter initial={5} />` のように props 付きで使えます。子の扱いは子の種類で決まります。
+同じ module の component と、`import { Card } from './Card.tsrx'` で別の `.tsrx` から import した component を、
+`<Counter initial={5} />` のように props 付きで使えます。子の扱いは子の種類で決まり、import したかどうかでは変わりません。
 
 | 子 | 描き方 | 制約 |
 |---|---|---|
@@ -56,6 +57,13 @@ export function Counter({ initial }: { initial: number }) @{
 
 children、spread、`on*`、`key`、`ref` を component に渡すこと、未定義の component、互いを描く循環は診断です。
 Vite plugin は mount から辿れる resumable な component の chunk だけを読み込みます。
+
+`.tsrx` の import は相対 path で書きます。compiler は import 先から先に compile し（`compileModules`）、import 先の
+component が resumable か、browser で描き直せるか（pure）を知ってから import 元を compile します。server module は
+import 先の server module を import し、browser が描き直す静的な子は import 先の `?isle=pure&c=Name` から取ります。
+import 先の scope 付きの CSS は page の `<style data-isle>` に入ります。循環する import（`E_ISLE_IMPORT_CYCLE`）、
+無い名前（`E_ISLE_IMPORT_NAME`）、相対でない path（`E_ISLE_IMPORT_PATH`）は診断です。loader は root を component
+の名前で探すので、別の module の同じ名前の component が同じ page で再開するときは build が止まります。
 
 ## 早い操作
 
@@ -113,6 +121,7 @@ veriss が判定できるように、操作の行は inline に並べず grid �
 | server module | `Component(props, { id })` が HTML と snapshot の `<script type="isle/s">` を返す |
 | `?isle=client&c=Name` | binding の表（`b`）、handler ごとに触れる track（`w`）、導出と region の関数 |
 | `?isle=h&c=Name&h=N` | handler 1 つ。`(state, props, consts, captures, event)` を受ける |
+| `?isle=pure&c=Name` | setup も handler も持たない component の描画関数。別 module の client module が import する |
 
 client かどうかは track か handler の有無で決まり、`explain` の `client` と `reasons` に出ます。handler のない
 component は snapshot も client module も作りません。
@@ -140,7 +149,7 @@ key と HTML が変わらない行の DOM を残します。
 
 ## 未実装
 
-- 別 module の component、component の children、`@pending`、server action、Form、loading の戦略。
+- component の children、`@pending`、server action、Form、loading の戦略。
 - isle 用の型の投影とエディターの支援。今は `@tsrx/react` の投影を借りる（上の「型検査」）。
 - handler は module の取得後に走るので、`event.preventDefault()` は効きません（`submit` だけ loader が止めます）。
 - region の中の binding は細かく更新せず、region（`@for` なら行）ごと描き直します。

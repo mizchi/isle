@@ -5,8 +5,15 @@
 // verified, 1 on a violation, 3 when something is Unknown. Unknown has its own status: it is not a pass, nor a mistake
 // found.
 // Type checking is TypeScript's, through tsrx-tsc (README, "型検査").
-import { readFileSync } from 'node:fs';
-import { compile } from './compiler/index.mjs';
+import { resolve } from 'node:path';
+import { compileModules, formatDiagnostics } from './compiler/graph.mjs';
+
+// A file compiles with the .tsrx modules it imports; its diagnostics and theirs are reported.
+const compiled = async file => {
+  const { modules, diagnostics } = await compileModules(resolve(file));
+  if (diagnostics.length) console.error(formatDiagnostics(diagnostics));
+  return diagnostics.length ? null : modules.get(resolve(file));
+};
 
 const [command, ...args] = process.argv.slice(2);
 const usage = () => { console.error('usage: isle check <file.tsrx…> | isle explain <file.tsrx> | isle layout <file.tsrx> [Component…]'); process.exit(2); };
@@ -14,10 +21,9 @@ if (!args.length || !['check', 'explain', 'layout'].includes(command) || (comman
 
 if (command === 'layout') {
   const [file, ...named] = args;
-  const source = readFileSync(file, 'utf8');
-  const result = compile(source, file);
-  for (const d of result.diagnostics) console.error(`${file}:${d.line}:${d.column + 1} ${d.code} ${d.message}`);
-  if (result.diagnostics.length) process.exit(1);
+  const module = await compiled(file);
+  if (!module) process.exit(1);
+  const { source, result } = module;
   const components = named.length ? named : result.explain.map(e => e.name);
   const { checkWithVeriss } = await import('./check.mjs');
   const verdict = await checkWithVeriss({ file, source, mounts: components.map(component => ({ component })) });
@@ -28,9 +34,8 @@ if (command === 'layout') {
 
 let failed = false;
 for (const file of args) {
-  const result = compile(readFileSync(file, 'utf8'), file);
-  for (const d of result.diagnostics) console.error(`${file}:${d.line}:${d.column + 1} ${d.code} ${d.message}`);
-  if (result.diagnostics.length) failed = true;
-  else if (command === 'explain') console.log(JSON.stringify(result.explain, null, 2));
+  const module = await compiled(file);
+  if (!module) failed = true;
+  else if (command === 'explain') console.log(JSON.stringify(module.result.explain, null, 2));
 }
 process.exit(failed ? 1 : 0);

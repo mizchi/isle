@@ -12,7 +12,11 @@ import { diagnostic, parseDiagnostic } from './diagnostics.mjs';
  *   contracts?: 'strip' | 'keep',
  *   clientModuleId?: (component: string) => string,
  *   handlerModuleId?: (component: string, id: number) => string,
+ *   modules?: Record<string, Record<string, ComponentSummary>>,
  * }} CompileOptions
+ * modules: for each .tsrx import of the module, as written, what its exported components are (compileModules fills it)
+ * @typedef {{ resumable: boolean, pure: boolean }} ComponentSummary
+ * @typedef {{ from: string, name: string, resumable: boolean, pure: boolean }} ImportedComponent
  * @typedef {{ id: number, name: string | null, event: string | null, code: string }} HandlerModule
  * @typedef {{
  *   diagnostics: import('./diagnostics.mjs').Diagnostic[],
@@ -20,6 +24,9 @@ import { diagnostic, parseDiagnostic } from './diagnostics.mjs';
  *   client: Record<string, string | null>,
  *   handlers: Record<string, HandlerModule[]>,
  *   css: string,
+ *   pure: Record<string, string>,
+ *   components: Record<string, ComponentSummary>,
+ *   imports: Record<string, { from: string, name: string }>,
  *   explain: any[],
  *   ast: any,
  * }} CompileResult
@@ -44,7 +51,7 @@ export function compile(source, filename, options = {}) {
   const clientModuleId = options.clientModuleId ?? (name => `${filename}?isle=client&c=${name}`);
   const handlerModuleId = options.handlerModuleId ?? ((name, id) => `${filename}?isle=h&c=${name}&h=${id}`);
   const diagnostics = [];
-  const empty = { diagnostics, server: null, client: {}, handlers: {}, css: '', explain: [], ast: null };
+  const empty = { diagnostics, server: null, client: {}, handlers: {}, css: '', explain: [], ast: null, pure: {}, components: {}, imports: {} };
   let ast;
   try {
     ast = parseModule(source, filename);
@@ -54,7 +61,8 @@ export function compile(source, filename, options = {}) {
     return empty;
   }
   const { imports, components } = readModule(ast, source, diagnostics);
-  const world = readWorld(components, source, diagnostics);
+  const imported = readImported(imports, options.modules ?? {}, source, diagnostics);
+  const world = readWorld(components, imported, source, diagnostics);
   if (diagnostics.length) return { ...empty, ast };
   const generated = components.map(component => ({ component, out: generateComponent(component, source, { contracts }, diagnostics, world) }));
   if (diagnostics.length) return { ...empty, ast };
@@ -66,29 +74,51 @@ export function compile(source, filename, options = {}) {
   const client = {};
   /** @type {Record<string, HandlerModule[]>} */
   const handlers = {};
-  for (const { component, out } of generated) {
-    // A static child the client re-renders comes along as a plain function, with the children it calls in turn.
-    const embedded = new Set();
-    const embed = name => { if (embedded.has(name)) return; embedded.add(name); for (const u of byName.get(name).explain.uses) embed(u); };
-    for (const name of out.clientComponents) embed(name);
-    const used = new Set(out.clientImports);
-    for (const name of embedded) for (const i of byName.get(name).imports) used.add(i);
-    client[component.name] = out.client && strip([
-      ...imports.filter(i => i.specifiers.some(s => used.has(s))).map(i => source.slice(i.node.start, i.node.end)),
-      out.client,
+  // A .tsrx import gives components; the server module imports their server module, and code for the browser imports
+  // the pure module of each component it re-renders.
+  const userImports = imports.filter(i => !isTsrx(i.from));
+  // A static child the browser re-renders comes along as a plain function, with the children it calls in turn.
+  const assemble = (code, roots, used) => {
+    const embedded = new Set(), foreign = new Map();
+    const embed = name => {
+      if (imported.has(name)) return void foreign.set(name, imported.get(name));
+      if (embedded.has(name)) return;
+      embedded.add(name);
+      for (const u of byName.get(name).explain.uses) embed(u);
+    };
+    for (const name of roots) embed(name);
+    const names = new Set(used);
+    for (const name of embedded) for (const i of byName.get(name).imports) names.add(i);
+    return strip([
+      ...userImports.filter(i => i.specifiers.some(s => names.has(s))).map(i => source.slice(i.node.start, i.node.end)),
+      ...[...foreign].map(([local, f]) => `import { ${f.name} as ${local} } from ${JSON.stringify(`${f.from}?isle=pure&c=${f.name}`)};`),
+      code,
       ...[...embedded].map(name => byName.get(name).server.replace(/^export function /m, 'function ')),
     ].join('\n'));
+  };
+  /** @type {Record<string, string>} */
+  const pure = {};
+  /** @type {Record<string, ComponentSummary>} */
+  const summaries = {};
+  for (const { component } of generated) {
+    if (!component.exported) continue;
+    summaries[component.name] = { resumable: world.resumable(component.name), pure: world.pure(component.name) };
+    if (world.pure(component.name)) pure[component.name] = assemble(`${HELPERS}\nexport { ${component.name} };`, [component.name], []);
+  }
+  for (const { component, out } of generated) {
+    client[component.name] = out.client && assemble(out.client, out.clientComponents, out.clientImports);
     handlers[component.name] = out.handlers.map(h => {
       const lines = [];
       if (h.derived.size) lines.push(`import {${[...h.derived].map(d => `$d_${d}`).join(',')}} from ${JSON.stringify(clientModuleId(component.name))};`);
       for (const call of h.calls) lines.push(`import $h${call} from ${JSON.stringify(handlerModuleId(component.name, call))};`);
-      for (const i of imports) if (i.specifiers.some(s => h.imports.has(s))) lines.push(source.slice(i.node.start, i.node.end));
+      for (const i of userImports) if (i.specifiers.some(s => h.imports.has(s))) lines.push(source.slice(i.node.start, i.node.end));
       lines.push(`export default function($S,$P,$K,$C,...a){return ${h.code}(...a);}`);
       return { id: h.id, name: h.name, event: h.event, code: strip(lines.join('\n')) };
     });
   }
   return {
-    diagnostics, server, client, handlers, ast,
+    diagnostics, server, client, handlers, ast, pure, components: summaries,
+    imports: Object.fromEntries([...imported].map(([local, f]) => [local, { from: f.from, name: f.name }])),
     css: generated.flatMap(g => g.out.styles).join('\n'),
     explain: generated.map(g => g.out.explain),
   };
@@ -112,8 +142,35 @@ export function resumableFrom(result, mounted) {
   return out;
 }
 
+const isTsrx = from => from.endsWith('.tsrx');
+
+/** The components a module imports from .tsrx modules, by local name, with what those modules say of them. */
+function readImported(imports, modules, source, diagnostics) {
+  /** @type {Map<string, ImportedComponent>} */
+  const out = new Map();
+  const fail = (node, code, message) => diagnostics.push(diagnostic(source, node, code, message));
+  for (const i of imports) {
+    if (!isTsrx(i.from)) continue;
+    if (!i.from.startsWith('./') && !i.from.startsWith('../')) {
+      fail(i.node.source, 'E_ISLE_IMPORT_PATH', `A .tsrx module is imported by a relative path; \`${i.from}\` is not one.`);
+      continue;
+    }
+    const summary = modules[i.from];
+    if (!summary) {
+      fail(i.node.source, 'E_ISLE_IMPORT_MODULE', `\`${i.from}\` is compiled with the module graph (compileModules, or the Vite plugin), which this compile was not given.`);
+      continue;
+    }
+    for (const n of i.names) {
+      if (n.imported === null) fail(n.node, 'E_ISLE_IMPORT_NAME', `Import components from \`${i.from}\` by name.`);
+      else if (!Object.hasOwn(summary, n.imported)) fail(n.node, 'E_ISLE_IMPORT_NAME', `\`${i.from}\` exports no component \`${n.imported}\`.`);
+      else out.set(n.local, { from: i.from, name: n.imported, ...summary[n.imported] });
+    }
+  }
+  return out;
+}
+
 /** Which components resume (have a handler), which are pure (no setup, only pure children), and call cycles. */
-function readWorld(components, source, diagnostics) {
+function readWorld(components, imported, source, diagnostics) {
   const byName = new Map(components.map(c => [c.name, c]));
   const calls = new Map(components.map(c => [c.name, tagsIn(c.root)]));
   const handlers = new Map(components.map(c => [c.name, c.named.length > 0 || hasEvent(c.root)]));
@@ -134,11 +191,16 @@ function readWorld(components, source, diagnostics) {
   const isPure = name => {
     if (!pure.has(name)) {
       const c = byName.get(name);
-      pure.set(name, !!c && !handlers.get(name) && c.setup.length === 0 && calls.get(name).every(call => isPure(call.name)));
+      pure.set(name, imported.has(name) ? imported.get(name).pure
+        : !!c && !handlers.get(name) && c.setup.length === 0 && calls.get(name).every(call => isPure(call.name)));
     }
     return pure.get(name);
   };
-  return { components: byName, resumable: name => !!handlers.get(name), pure: isPure };
+  return {
+    components: new Map([...byName, ...imported]),
+    resumable: name => (imported.has(name) ? imported.get(name).resumable : !!handlers.get(name)),
+    pure: isPure,
+  };
 }
 
 function tagsIn(node, out = []) {

@@ -14,9 +14,10 @@ import { diagnostic } from './diagnostics.mjs';
  * @typedef {{ name: string, fn: any, binding: Binding & { kind: 'handler' } }} NamedHandler
  * @typedef {{
  *   name: string, node: any, props: PropsParam, setup: SetupValue[], named: NamedHandler[],
- *   env: Map<string, Binding>, root: any,
+ *   env: Map<string, Binding>, root: any, exported?: boolean,
  * }} Component
- * @typedef {{ node: any, specifiers: string[] }} UserImport
+ * @typedef {{ node: any, from: string, specifiers: string[],
+ *   names: { local: string, imported: string | null, node: any }[] }} UserImport imported is null for a default or namespace import
  */
 
 /** @returns {{ imports: UserImport[], components: Component[] }} */
@@ -27,6 +28,7 @@ export function readModule(ast, source, diagnostics) {
   /** @type {UserImport[]} */
   const imports = [];
   const functions = [];
+  const exported = new Set();
   for (const statement of ast.body) {
     if (statement.type === 'ImportDeclaration') {
       if (statement.importKind === 'type') continue;
@@ -39,15 +41,23 @@ export function readModule(ast, source, diagnostics) {
         continue;
       }
       for (const s of specifiers) moduleEnv.set(s.local.name, { kind: 'import', name: s.local.name });
-      imports.push({ node: statement, specifiers: specifiers.map(s => s.local.name) });
+      imports.push({
+        node: statement, from: statement.source.value, specifiers: specifiers.map(s => s.local.name),
+        names: specifiers.map(s => ({ local: s.local.name, imported: s.type === 'ImportSpecifier' ? (s.imported.name ?? s.imported.value) : null, node: s })),
+      });
       continue;
     }
-    if (statement.type === 'ExportNamedDeclaration' && statement.declaration?.type === 'FunctionDeclaration') functions.push(statement.declaration);
+    if (statement.type === 'ExportNamedDeclaration' && statement.declaration?.type === 'FunctionDeclaration') {
+      functions.push(statement.declaration);
+      exported.add(statement.declaration);
+    }
     else if (statement.type === 'FunctionDeclaration') functions.push(statement);
     else if (statement.type.startsWith('TS') || (statement.type === 'ExportNamedDeclaration' && statement.declaration?.type?.startsWith('TS'))) continue;
     else fail(statement, 'E_ISLE_MODULE_STATEMENT', 'A module holds imports, types and components; other top-level code is not supported yet.');
   }
-  return { imports, components: functions.map(fn => readComponent(fn, source, moduleEnv, fail)).filter(Boolean) };
+  const components = functions.map(fn => readComponent(fn, source, moduleEnv, fail)).filter(Boolean);
+  for (const component of components) component.exported = exported.has(component.node);
+  return { imports, components };
 }
 
 function readComponent(fn, source, moduleEnv, fail) {

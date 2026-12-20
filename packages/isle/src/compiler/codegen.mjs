@@ -408,7 +408,7 @@ export function generateComponent(component, source, options, diagnostics, world
   const emitComponent = (node, ctx) => {
     const name = node.openingElement.name.name;
     const none = { code: '', deps: new Set(), compiled: [] };
-    if (!world.components.has(name)) return fail(node, 'E_ISLE_COMPONENT_UNKNOWN', `\`${name}\` is not a component of this module.`), none;
+    if (!world.components.has(name)) return fail(node, 'E_ISLE_COMPONENT_UNKNOWN', `\`${name}\` is not a component of this module or of a .tsrx module it imports.`), none;
     if (!uses.includes(name)) uses.push(name);
     if (node.children.some(c => c.type !== 'JSXText' || jsxText(c.value))) {
       return fail(node, 'E_ISLE_COMPONENT_CHILDREN', 'Passing children to a component is not supported yet.'), none;
