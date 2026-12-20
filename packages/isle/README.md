@@ -116,7 +116,8 @@ scope が付く要素は、isle の出力と veriss-tsrx の状態で同じで�
 Vite plugin では `isle({ check: checkWithVeriss })`（`isle/check`）で build の gate になり、verified 以外で build が止まります。
 2026-12-21 の時点で、counter、list、choice、resume は verified です。それぞれ、壊した対照が violated になることも確かめて
 います（counter では操作の列を 200px に固定すると E_LAYOUT_TRACKS、output の前に状態で出入りする段落を置くと
-E_LAYOUT_NOSHIFT）。nested は子 component（`U_TSRX_CHILD_COMPONENT`）と inline の button の行のため Unknown です。
+E_LAYOUT_NOSHIFT）。nested（同じ module の子 component）も verified です。別の module から import した子と children は、veriss ではまだ
+`U_TSRX_CHILD_COMPONENT` の Unknown です（modules と children の Page）。
 veriss が判定できるように、操作の行は inline に並べず grid にしています（inline の行は font なしでは baseline が
 分からず Unknown になります）。
 

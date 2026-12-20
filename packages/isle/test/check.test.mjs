@@ -32,11 +32,11 @@ test('the fixed layout is verified in every state', async () => {
   assert.deepEqual([verdict.status, verdict.ok], ['verified', true], verdict.report);
 });
 
-test('what veriss does not check stays Unknown, never a pass', async () => {
-  const source = `export function Wide({ items }: { items: string[] }) @{
+test('what veriss does not check stays Unknown, never a pass: an imported child', async () => {
+  const source = `import { Row } from './Row.tsrx';
+export function Wide({ items }: { items: string[] }) @{
   <ul>@for (const item of items; key item) { <Row text={item} /> }</ul>
-}
-function Row({ text }: { text: string }) { return <li>{text}</li>; }`;
+}`;
   const verdict = await checkWithVeriss({ file: 'Wide.tsrx', source, css: '', mounts: [{ component: 'Wide' }] });
   assert.equal(verdict.status, 'unknown', verdict.report);
   assert.equal(verdict.ok, false);
@@ -66,10 +66,11 @@ test('isle layout checks a file\'s components and exits 1 on a violation, 0 when
   const fixed = run(write('Fixed.tsrx', banner('max-width')), 'Banner');
   assert.equal(fixed.status, 0, fixed.stdout + fixed.stderr);
   assert.match(fixed.stdout, /verified/);
-  const open = run(write('Open.tsrx', `export function Wide({ items }: { items: string[] }) @{
+  write('Row.tsrx', 'export function Row({ text }: { text: string }) { return <li>{text}</li>; }');
+  const open = run(write('Open.tsrx', `import { Row } from './Row.tsrx';
+export function Wide({ items }: { items: string[] }) @{
   <ul>@for (const item of items; key item) { <Row text={item} /> }</ul>
-}
-function Row({ text }: { text: string }) { return <li>{text}</li>; }`), 'Wide');
+}`), 'Wide');
   assert.equal(open.status, 3, open.stdout + open.stderr);
   assert.match(open.stdout, /unknown/);
 });
@@ -81,7 +82,7 @@ test('the component\'s own <style> is read from the source: a page stylesheet gi
   assert.doesNotMatch(verdict.report, /W_CSS_SELECTOR_UNMATCHED/);
 });
 
-test('the examples are verified, and nested is Unknown only for its child components', async () => {
+test('the examples are verified, children in the same module included', async () => {
   const { readFileSync } = await import('node:fs');
   const { compile } = await import('../src/compiler/index.mjs');
   const verdictOf = async path => {
@@ -90,12 +91,8 @@ test('the examples are verified, and nested is Unknown only for its child compon
     const mounts = compile(source, path).explain.map(e => ({ component: e.name }));
     return checkWithVeriss({ file: path, source, mounts });
   };
-  for (const path of ['counter/Counter.tsrx', 'list/List.tsrx', 'choice/Choice.tsrx', 'resume/Resume.tsrx']) {
+  for (const path of ['counter/Counter.tsrx', 'list/List.tsrx', 'choice/Choice.tsrx', 'resume/Resume.tsrx', 'nested/Nested.tsrx']) {
     const verdict = await verdictOf(path);
     assert.equal(verdict.status, 'verified', `${path}\n${verdict.report}`);
   }
-  const nested = await verdictOf('nested/Nested.tsrx');
-  assert.equal(nested.status, 'unknown', nested.report);
-  const reasons = new Set(nested.report.split('\n').map(line => /\b(U_[A-Z_]+)\b/.exec(line)?.[1]).filter(Boolean));
-  assert.deepEqual([...reasons].filter(code => code !== 'U_TSRX_CHILD_COMPONENT' && code !== 'U_LAYOUT_INLINE'), [], nested.report);
 });
