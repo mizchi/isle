@@ -23,7 +23,7 @@ test('client children of a static parent resume one by one; a static child follo
 
 test('a client child inside a client parent: each updates only its own text, though both use marker 0', async ({ page }) => {
   await page.goto('http://127.0.0.1:4287/');
-  const host = page.locator('section.host > button:not([data-isle])');
+  const host = page.locator('section.host button.clicks');
   const child = page.locator('section.host [data-isle^="Counter"]');
   await expect(host).toHaveText('0');
   await expect(child).toHaveText('100');
