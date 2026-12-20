@@ -185,7 +185,7 @@ export function generateComponent(component, source, options, diagnostics, world
       }
       case 'JSXFragment': return emitNodes(node.children, ctx);
       case 'JSXElement': return emitElement(node, ctx);
-      case 'JSXIfExpression': case 'JSXForExpression': return emitRegion(node, ctx);
+      case 'JSXIfExpression': case 'JSXForExpression': case 'JSXSwitchExpression': case 'JSXTryExpression': return emitRegion(node, ctx);
       default:
         fail(node, 'E_ISLE_TEMPLATE', `\`${node.type}\` is not supported in an isle template yet.`);
         return { code: '', deps: new Set(), compiled: [] };
@@ -200,6 +200,12 @@ export function generateComponent(component, source, options, diagnostics, world
     if (node.type === 'JSXIfExpression') {
       kind = 'if';
       body = emitIf(node, inner);
+    } else if (node.type === 'JSXSwitchExpression') {
+      kind = 'if';
+      body = emitSwitch(node, inner);
+    } else if (node.type === 'JSXTryExpression') {
+      kind = 'if';
+      body = emitTry(node, inner);
     } else {
       kind = 'for';
       body = emitFor(node, inner);
@@ -243,6 +249,52 @@ export function generateComponent(component, source, options, diagnostics, world
       deps, compiled,
       inline: chain(code => code),
       fn: () => `let $h='',$b=-1;${chain((code, i) => `$b=${i};${code}`)}return [$b,$h];`,
+    };
+  };
+
+  // A switch has no fall-through in TSRX, so it is an if-chain on one evaluation of its value, @default last.
+  let switches = 0;
+  const emitSwitch = (node, ctx) => {
+    const value = pureIn(node.discriminant, ctx.loops);
+    const name = `$sw${switches++}`;
+    const cases = [...node.cases.filter(c => c.test), ...node.cases.filter(c => !c.test)];
+    const deps = new Set(value.deps);
+    const compiled = [value.compiled];
+    const parts = cases.map(c => {
+      const test = c.test && pureIn(c.test, ctx.loops);
+      if (test) { for (const d of test.deps) deps.add(d); compiled.push(test.compiled); }
+      const out = emitNodes(c.consequent.flatMap(s => (s.type === 'BlockStatement' ? s.body : [s])), ctx);
+      for (const d of out.deps) deps.add(d);
+      compiled.push(...out.compiled);
+      return { test: test ? `${name}===(${test.compiled.code})` : null, code: out.code };
+    });
+    const chain = wrap => `const ${name}=(${value.compiled.code});` + parts.map((part, i) => `${i ? 'else ' : ''}${part.test === null ? '' : `if(${part.test})`}{${wrap(part.code, i)}}`).join('');
+    return {
+      deps, compiled,
+      inline: `{${chain(code => code)}}`,
+      fn: () => `let $h='',$b=-1;${chain((code, i) => `$b=${i};${code}`)}return [$b,$h];`,
+    };
+  };
+
+  // @try renders its block; when the block throws while rendering, the HTML it wrote so far is dropped and @catch
+  // renders with the error. Rendering on the server and in the browser follows the same code.
+  const emitTry = (node, ctx) => {
+    const none = { deps: new Set(), compiled: [], inline: '', fn: () => "return [-1,''];" };
+    if (node.pending) return fail(node.pending, 'E_ISLE_TRY_PENDING', '`@pending` waits for async rendering, which isle does not do yet.'), none;
+    if (node.finalizer) return fail(node.finalizer, 'E_ISLE_TRY_FINALLY', '`@finally` is not supported yet.'), none;
+    const handler = node.handler;
+    if (handler?.resetParam) return fail(handler.resetParam, 'E_ISLE_TRY_RESET', 'A reset re-renders on demand, which isle does not do yet; change a track instead.'), none;
+    const block = emitNodes(node.block.body, ctx);
+    const loops = new Map(ctx.loops);
+    if (handler?.param) for (const name of patternNames(handler.param)) loops.set(name, { kind: 'loop', name });
+    const caught = handler ? emitNodes(handler.body.body, { ...ctx, loops }) : { code: '', deps: new Set(), compiled: [] };
+    const param = handler?.param ? renamePattern(handler.param, source) : '$e';
+    const deps = new Set([...block.deps, ...caught.deps]);
+    const run = (mark0, mark1) => `{const $t=$h;try{${mark0}${block.code}}catch(${param}){$h=$t;${mark1}${caught.code}}}`;
+    return {
+      deps, compiled: [...block.compiled, ...caught.compiled],
+      inline: run('', ''),
+      fn: () => `let $h='',$b=0;${run('', '$b=1;')}return [$b,$h];`,
     };
   };
 
