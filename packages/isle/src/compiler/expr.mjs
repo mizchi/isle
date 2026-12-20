@@ -107,8 +107,9 @@ export function compileExpr(node, source, env, context, diagnostics) {
       case 'const': out.consts.add(binding.name); return edits.push({ start: id.start, end: id.end, text: `$K.${binding.name}` });
       case 'handler': {
         if (context.mode !== 'handler' || !context.handler) return fail(id, 'E_ISLE_HANDLER_REFERENCE', `\`${id.name}\` is an event handler; pass it to an \`on*\` attribute or call it from another handler.`);
+        const text = context.handler(binding);
         out.handlers.add(binding.id);
-        return edits.push({ start: id.start, end: id.end, text: context.handler(binding) });
+        return edits.push({ start: id.start, end: id.end, text });
       }
       case 'import': out.imports.add(binding.name); return;
       case 'loop': {

@@ -309,7 +309,7 @@ export function generateComponent(component, source, options, diagnostics) {
         const handler = eventHandler(attr, ctx);
         if (!handler) continue;
         entries.push(`${handler.event}:${handler.id}`);
-        captureCode.push(`[${handler.captures.join(',')}]`);
+        captureCode.push(`[${handler.captures.map(n => `$l_${n}`).join(',')}]`);
       }
       code += `$h+=${str(` data-isle-on="${entries.join(' ')}"`)};`;
       if (captureCode.some(c => c !== '[]')) code += `$h+=' data-isle-c="'+$esc(JSON.stringify([${captureCode.join(',')}]))+'"';`;

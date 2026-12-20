@@ -21,7 +21,7 @@ import { diagnostic } from './diagnostics.mjs';
 
 /** @returns {{ imports: UserImport[], components: Component[] }} */
 export function readModule(ast, source, diagnostics) {
-  const fail = (node, code, message) => diagnostics.push(diagnostic(source, node, code, message));
+  const fail = (node, code, message) => { diagnostics.push(diagnostic(source, node, code, message)); };
   /** @type {Map<string, Binding>} */
   const moduleEnv = new Map();
   /** @type {UserImport[]} */
