@@ -6,7 +6,12 @@ export function Resume() @{
   let count = track(typeof window === 'undefined' ? 42 : 0);
 
   <section class="resume">
-    <output>{count.value}</output>
-    <button type="button" onClick={() => count.value++}>Add</button>
+    <div class="row">
+      <output>{count.value}</output>
+      <button type="button" onClick={() => count.value++}>Add</button>
+    </div>
+    <style>
+      .row { display: grid; grid-template-columns: minmax(0, 1fr) 96px; gap: 8px; align-items: center; }
+    </style>
   </section>
 }

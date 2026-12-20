@@ -17,7 +17,7 @@ export function Counter({ initial }: { initial: number }) @{
     <style>
       h2 { margin: 0 0 8px; font-size: 18px; }
       output { display: block; font: 600 32px/40px ui-monospace, monospace; }
-      .actions { display: flex; gap: 8px; margin-top: 12px; }
+      .actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 12px; }
       button { min-height: 44px; padding: 0 16px; font: inherit; }
     </style>
   </section>

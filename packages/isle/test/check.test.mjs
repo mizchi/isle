@@ -80,3 +80,22 @@ test('the component\'s own <style> is read from the source: a page stylesheet gi
   assert.equal(verdict.status, 'violated', verdict.report);
   assert.doesNotMatch(verdict.report, /W_CSS_SELECTOR_UNMATCHED/);
 });
+
+test('the examples are verified, and nested is Unknown only for its child components', async () => {
+  const { readFileSync } = await import('node:fs');
+  const { compile } = await import('../src/compiler/index.mjs');
+  const verdictOf = async path => {
+    const file = new URL(`../examples/${path}`, import.meta.url);
+    const source = readFileSync(file, 'utf8');
+    const mounts = compile(source, path).explain.map(e => ({ component: e.name }));
+    return checkWithVeriss({ file: path, source, mounts });
+  };
+  for (const path of ['counter/Counter.tsrx', 'list/List.tsrx', 'choice/Choice.tsrx', 'resume/Resume.tsrx']) {
+    const verdict = await verdictOf(path);
+    assert.equal(verdict.status, 'verified', `${path}\n${verdict.report}`);
+  }
+  const nested = await verdictOf('nested/Nested.tsrx');
+  assert.equal(nested.status, 'unknown', nested.report);
+  const reasons = new Set(nested.report.split('\n').map(line => /\b(U_[A-Z_]+)\b/.exec(line)?.[1]).filter(Boolean));
+  assert.deepEqual([...reasons].filter(code => code !== 'U_TSRX_CHILD_COMPONENT' && code !== 'U_LAYOUT_INLINE'), [], nested.report);
+});

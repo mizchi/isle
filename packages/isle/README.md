@@ -78,8 +78,11 @@ component の `<style>` は source から読みます。isle の compiler が sc
 scope が付く要素は、isle の出力と veriss-tsrx の状態で同じであることを counter で確かめました。
 
 Vite plugin では `isle({ check: checkWithVeriss })`（`isle/check`）で build の gate になり、verified 以外で build が止まります。
-2026-12-21 の時点で examples はどれも Unknown です。理由は、inline-level の button の行（veriss は baseline を font なしで
-求めない）、flex の中の幅の分からない文字、状態ごとに box が定まらない noshift、子 component（`U_TSRX_CHILD_COMPONENT`）です。
+2026-12-21 の時点で、counter、list、choice、resume は verified です。それぞれ、壊した対照が violated になることも確かめて
+います（counter では操作の列を 200px に固定すると E_LAYOUT_TRACKS、output の前に状態で出入りする段落を置くと
+E_LAYOUT_NOSHIFT）。nested は子 component（`U_TSRX_CHILD_COMPONENT`）と inline の button の行のため Unknown です。
+veriss が判定できるように、操作の行は inline に並べず grid にしています（inline の行は font なしでは baseline が
+分からず Unknown になります）。
 
 ## 型検査
 

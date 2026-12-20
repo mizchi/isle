@@ -68,5 +68,5 @@ test('a list resumes: @if shows its branch, @for keeps the rows whose HTML is un
   await page.getByRole('button', { name: 'Hide hint' }).click();
   await expect(page.locator('p.hint')).toHaveCount(0);
   // The scoped style reached the rows.
-  expect(await page.locator('ul > li').first().evaluate(el => getComputedStyle(el).display)).toBe('flex');
+  expect(await page.locator('ul > li').first().evaluate(el => getComputedStyle(el).display)).toBe('grid');
 });

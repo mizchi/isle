@@ -22,15 +22,17 @@ export function List({ initial }: { initial: Item[] }) @{
     @if (open.value) {
       <p class="hint">Remove a row with its button.</p>
     }
-    <ul>
+    <ul role="list">
       @for (const item of items.value; index i; key item.id) {
-        <li class="row">{i + 1}. {item.title} <button type="button" onClick={() => remove(item.id)}>Remove</button></li>
+        <li class="row"><span>{i + 1}. {item.title}</span> <button type="button" onClick={() => remove(item.id)}>Remove</button></li>
       } @empty {
-        <li class="row">No items</li>
+        <li class="row"><span>No items</span></li>
       }
     </ul>
     <style>
-      .row { display: flex; gap: 8px; }
+      header { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+      ul { display: grid; gap: 4px; padding: 0; list-style: none; }
+      .row { display: grid; grid-template-columns: minmax(0, 1fr) 96px; gap: 8px; align-items: center; }
     </style>
   </section>
 }
