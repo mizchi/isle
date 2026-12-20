@@ -12,7 +12,10 @@
     "./compiler": "./src/compiler/index.mjs",
     "./loader": "./src/runtime/loader.mjs",
     "./vite": "./src/vite.mjs",
-    "./check": "./src/check.mjs"
+    "./check": "./src/check.mjs",
+    "./jsx-runtime": {
+      "types": "./src/jsx-runtime.d.mts"
+    }
   },
   "scripts": {
     "test": "node --test test/*.test.mjs",

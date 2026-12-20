@@ -6,8 +6,9 @@ analyze し、server で HTML と snapshot を描き、browser では最初の�
 
 ```sh
 pnpm --filter isle test            # 単体テスト
-pnpm --filter isle test:e2e        # counter と list を build して Chromium で再開を確かめる
+pnpm --filter isle test:e2e        # examples を build して Chromium で再開を確かめる
 pnpm --filter isle dev:counter     # http://127.0.0.1:4280
+node src/cli.mjs check examples/*/*.tsrx      # compiler の診断。あれば exit 1
 node src/cli.mjs explain examples/list/List.tsrx
 ```
 
@@ -36,11 +37,53 @@ export function Counter({ initial }: { initial: number }) @{
   `const` の値だけ。`const` と track の初期値は server で一度だけ計算し、track を読めない。
 - track は `.value` で読み書きする。書けるのは handler の中だけ。
 - テンプレートは HTML 要素、テキスト、`{式}`、`@if` / `@else if` / `@else`、`@for (…; index i; key k) {} @empty {}`、
-  scope 付きの `<style>`。`<style>` は同じ子の並びとその下を選び、自分を含む要素は選ばない（TSRX の規則）。
+  `@switch`（`@default` はどこに書いても最後に比べる）、`@try { } @catch (e) { }`、同じ module の component、
+  scope 付きの `<style>`。`@try` は block が描画中に throw したら、それまでに書いた HTML を捨てて `@catch` を描く。`<style>` は同じ子の並びとその下を選び、自分を含む要素は選ばない（TSRX の規則）。
 - `data-veriss` は既定で HTML から取り除く。`isle({ contracts: 'keep' })` で残す。
 
-これ以外（component の呼び出し、`@switch`、`@try`、spread 属性、`ref`、module 直下の文、setup の他の文）は
+これ以外（別 module の component、`@pending`、`@catch` の reset、`@finally`、spread 属性、`ref`、module 直下の文、setup の
+他の文）は
 位置付きの診断（`E_ISLE_*`）になり、出力を作りません。
+
+## component の入れ子
+
+同じ module の component を `<Counter initial={5} />` のように props 付きで使えます。子の扱いは子の種類で決まります。
+
+| 子 | 描き方 | 制約 |
+|---|---|---|
+| handler を持つ（resumable） | 自分の root と snapshot を持ち、id は親の id から作る（`p.1`）。親とは別に再開する | props は親の track を読めない（`E_ISLE_COMPONENT_CAPTURE`）。親が描き直す block の中に置けない |
+| handler を持たない | 親の HTML に展開する。props が親の track を読むと親の region になり、client module が子の関数を持つ | 親の track を受けるなら setup を持てない（`E_ISLE_COMPONENT_REGION`） |
+
+children、spread、`on*`、`key`、`ref` を component に渡すこと、未定義の component、互いを描く循環は診断です。
+Vite plugin は mount から辿れる resumable な component の chunk だけを読み込みます。
+
+## 早い操作
+
+`index.html` の head に、loader が届く前の event を capture で溜める短い script を入れます。loader は自分の listener
+を付けてから溜めた event を順に流すので、client module が届く前のクリックも失われず、1 回ずつ反映されます
+（`e2e/early-events.spec.mjs`）。`submit` だけは溜めるときに `preventDefault` します。
+
+## 型検査
+
+`isle check` は isle の compiler の診断だけを見ます。TypeScript の型は TSRX の `tsrx-tsc`（`@tsrx/typescript-plugin`）
+で検査できます。isle 用の投影はまだ無いので、同じ文法を TSX に投影する `@tsrx/react` を使い、JSX の型は
+`isle/jsx-runtime` から取ります。2026-12-20 に typescript 6.0.3、`@tsrx/typescript-plugin` 0.7.28、`@tsrx/react` 0.5.21、
+`@types/react` 19.2.7 で examples の 5 file が exit 0 になり、型の誤り 3 つ（`string` への `number` の代入、handler
+での `number` の track への `string` の代入、未定義の名前）を含む file だけが exit 2 になることを確かめました。
+
+```json
+{
+  "tsrx": { "compiler": "@tsrx/react", "platform": "web" },
+  "compilerOptions": {
+    "strict": true, "noEmit": true, "module": "preserve", "moduleResolution": "bundler",
+    "allowImportingTsExtensions": true, "jsx": "preserve", "jsxImportSource": "isle",
+    "plugins": [{ "name": "@tsrx/typescript-plugin" }]
+  }
+}
+```
+
+`@tsrx/solid` の投影は `@for` の index を `Accessor<number>` にするので、`index i` を数として使う isle の file が通りません。
+`@solidjs/compiler` の `projectTsrxForTypecheck` は native binding の experimental な API で、Solid の意味で投影します。
 
 ## 出力
 
@@ -66,18 +109,18 @@ key と HTML が変わらない行の DOM を残します。
 
 | | 旧実装 | 新実装 |
 |---|---|---|
-| 読み込み時の JS | 1,635 B（gzip 880） | 2,669 B（gzip 1,340） |
+| 読み込み時の JS | 1,635 B（gzip 880） | 2,966 B（gzip 1,460）と HTML の中の capture script 284 B |
 | 最初の操作で取得する JS | runtime 4,448 B（gzip 2,149）と handler 85 B | client module 262 B（gzip 202）と handler 71〜81 B |
-| 最初の操作までの JS の合計 | 6,168 B（gzip 約 3,120） | 3,002 B（gzip 約 1,630） |
+| 最初の操作までの JS の合計 | 6,168 B（gzip 約 3,120） | 約 3,580 B（gzip 約 1,850、capture script 込み） |
 | snapshot 1 つ | 111 B | 72 B |
 | mount 1 つの HTML（snapshot 込み） | 321 B（gzip 216） | 512 B（gzip 273） |
 
-新実装の読み込み時の JS は loader 全体で、旧実装は loader を分けて最初の操作で runtime を取りに行く形です。
+新実装の読み込み時の JS は loader 全体で（入れ子の root を飛ばす処理と、溜めた event を流す処理を含む）、旧実装は loader を分けて最初の操作で runtime を取りに行く形です。
 
 ## 未実装
 
 - veriss での検査。`src/check.mjs` の `checkWithVeriss` は接続点で、veriss-tsrx がつながるまで Unknown を返します。
-- component の入れ子、`@switch`、`@try`、server action、Form、loading の戦略。
-- `.tsrx` の型検査とエディターの支援（TSRX の Volar mapping を使う予定）。
+- 別 module の component、component の children、`@pending`、server action、Form、loading の戦略。
+- isle 用の型の投影とエディターの支援。今は `@tsrx/react` の投影を借りる（上の「型検査」）。
 - handler は module の取得後に走るので、`event.preventDefault()` は効きません（`submit` だけ loader が止めます）。
 - region の中の binding は細かく更新せず、region（`@for` なら行）ごと描き直します。
