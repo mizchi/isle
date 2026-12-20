@@ -100,7 +100,9 @@ function rows(start, end, id, before, after) {
 function mark(root, state, id) {
   let node = state.marks.get(id);
   if (node?.isConnected) return node;
-  const walker = document.createTreeWalker(root, NodeFilter.SHOW_COMMENT);
+  // A nested root (a client child) has markers of its own; its subtree is not this root's.
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_COMMENT | NodeFilter.SHOW_ELEMENT, node =>
+    node.nodeType === 8 ? NodeFilter.FILTER_ACCEPT : node !== root && node.hasAttribute('data-isle') ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_SKIP);
   while ((node = walker.nextNode())) if (node.data === `[${id}`) break;
   state.marks.set(id, node);
   return node;
@@ -125,7 +127,7 @@ function parse(html) {
 
 function element(root, id) {
   const selector = `[data-isle-b~="${id}"]`;
-  return root.matches(selector) ? root : root.querySelector(selector);
+  return root.matches(selector) ? root : [...root.querySelectorAll(selector)].find(el => el.parentElement.closest('[data-isle]') === root);
 }
 
 const PROPERTIES = new Set(['value', 'checked', 'selected', 'disabled']);

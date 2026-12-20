@@ -64,7 +64,7 @@ test('what isle cannot place on the server or in a handler is a diagnostic with 
   assert.deepEqual(diagnose(`const x = 1;\nexport function A() { return <p/>; }`), ['E_ISLE_MODULE_STATEMENT']);
   assert.deepEqual(diagnose(`export function A() @{ if (true) {}\n <p/> }`), ['E_ISLE_SETUP_STATEMENT']);
   assert.deepEqual(diagnose(`export function A() { return <B/>; }`), ['E_ISLE_ROOT']);
-  assert.deepEqual(diagnose(`export function A() { return <p><B/></p>; }`), ['E_ISLE_COMPONENT_CALL']);
+  assert.deepEqual(diagnose(`export function A() { return <p><B/></p>; }`), ['E_ISLE_COMPONENT_UNKNOWN']);
   assert.deepEqual(diagnose(`import { track } from 'isle';\nexport function A() @{ let n = track(1);\n <p>{n}</p> }`), ['E_ISLE_TRACK_VALUE']);
   assert.deepEqual(diagnose(`import { track } from 'isle';\nexport function A() @{ let n = track(1);\n <p>{n.value++}</p> }`), ['E_ISLE_PURE_WRITE']);
   assert.deepEqual(diagnose(`import { track } from 'isle';\nexport function A() @{ let n = track(1); const m = n.value;\n <p>{m}</p> }`), ['E_ISLE_SETUP_READ']);

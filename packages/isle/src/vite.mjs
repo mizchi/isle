@@ -3,7 +3,7 @@
 
 import { readFile } from 'node:fs/promises';
 import { runnerImport } from 'vite';
-import { compile } from './compiler/index.mjs';
+import { compile, resumableFrom } from './compiler/index.mjs';
 import { CAPTURE } from './runtime/loader.mjs';
 
 const ENTRY = '/@isle/entry';
@@ -54,7 +54,7 @@ export function isle(options) {
     },
   };
 
-  const resumedOf = result => [...new Set(mounts.map(m => m.component))].filter(name => result.client[name]);
+  const resumedOf = result => resumableFrom(result, mounts.map(m => m.component));
   const eventsOf = result => [...new Set(resumedOf(result).flatMap(name => result.handlers[name].map(h => h.event).filter(Boolean)))];
 
   const render = async () => {
@@ -98,7 +98,7 @@ export function isle(options) {
       order: /** @type {const} */ ('pre'),
       async handler(html) {
         const { html: rendered, result } = await render();
-        const resumes = mounts.some(m => result.client[m.component]);
+        const resumes = resumedOf(result).length > 0;
         return {
           html: html.replace('<!--isle:ssr-->', () => rendered),
           tags: [

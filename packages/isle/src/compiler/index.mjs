@@ -5,7 +5,7 @@ import { stripTypeScriptTypes } from 'node:module';
 import { analyzeTsrx, parseModule } from '@tsrx/core';
 import { readModule } from './component.mjs';
 import { generateComponent, HELPERS, SERVER_HELPERS } from './codegen.mjs';
-import { parseDiagnostic } from './diagnostics.mjs';
+import { diagnostic, parseDiagnostic } from './diagnostics.mjs';
 
 /**
  * @typedef {{
@@ -48,8 +48,11 @@ export function compile(source, filename, options = {}) {
     return empty;
   }
   const { imports, components } = readModule(ast, source, diagnostics);
-  const generated = components.map(component => ({ component, out: generateComponent(component, source, { contracts }, diagnostics) }));
+  const world = readWorld(components, source, diagnostics);
   if (diagnostics.length) return { ...empty, ast };
+  const generated = components.map(component => ({ component, out: generateComponent(component, source, { contracts }, diagnostics, world) }));
+  if (diagnostics.length) return { ...empty, ast };
+  const byName = new Map(generated.map(g => [g.component.name, g.out]));
 
   const importCode = imports.map(i => source.slice(i.node.start, i.node.end)).join('\n');
   const server = strip([importCode, HELPERS, SERVER_HELPERS, ...generated.map(g => g.out.server)].join('\n'));
@@ -58,7 +61,17 @@ export function compile(source, filename, options = {}) {
   /** @type {Record<string, HandlerModule[]>} */
   const handlers = {};
   for (const { component, out } of generated) {
-    client[component.name] = out.client && strip(out.client);
+    // A static child the client re-renders comes along as a plain function, with the children it calls in turn.
+    const embedded = new Set();
+    const embed = name => { if (embedded.has(name)) return; embedded.add(name); for (const u of byName.get(name).explain.uses) embed(u); };
+    for (const name of out.clientComponents) embed(name);
+    const used = new Set(out.clientImports);
+    for (const name of embedded) for (const i of byName.get(name).imports) used.add(i);
+    client[component.name] = out.client && strip([
+      ...imports.filter(i => i.specifiers.some(s => used.has(s))).map(i => source.slice(i.node.start, i.node.end)),
+      out.client,
+      ...[...embedded].map(name => byName.get(name).server.replace(/^export function /m, 'function ')),
+    ].join('\n'));
     handlers[component.name] = out.handlers.map(h => {
       const lines = [];
       if (h.derived.size) lines.push(`import {${[...h.derived].map(d => `$d_${d}`).join(',')}} from ${JSON.stringify(clientModuleId(component.name))};`);
@@ -73,4 +86,68 @@ export function compile(source, filename, options = {}) {
     css: generated.flatMap(g => g.out.styles).join('\n'),
     explain: generated.map(g => g.out.explain),
   };
+}
+
+/**
+ * Which components a module's mounts resume: those with handlers among the mounted ones and the ones they render,
+ * through static components, in the order they are reached.
+ * @param {CompileResult} result @param {string[]} mounted
+ */
+export function resumableFrom(result, mounted) {
+  const uses = new Map(result.explain.map(e => [e.name, e.uses]));
+  const seen = new Set(), out = [];
+  const visit = name => {
+    if (seen.has(name) || !uses.has(name)) return;
+    seen.add(name);
+    if (result.client[name]) out.push(name);
+    for (const u of uses.get(name)) visit(u);
+  };
+  for (const name of mounted) visit(name);
+  return out;
+}
+
+/** Which components resume (have a handler), which are pure (no setup, only pure children), and call cycles. */
+function readWorld(components, source, diagnostics) {
+  const byName = new Map(components.map(c => [c.name, c]));
+  const calls = new Map(components.map(c => [c.name, tagsIn(c.root)]));
+  const handlers = new Map(components.map(c => [c.name, c.named.length > 0 || hasEvent(c.root)]));
+  const state = new Map();
+  const visit = (name, path) => {
+    if (state.get(name) === 'done' || !byName.has(name)) return;
+    for (const call of calls.get(name)) {
+      if (call.name === name || path.includes(call.name)) {
+        diagnostics.push(diagnostic(source, call.node, 'E_ISLE_COMPONENT_CYCLE', `Components render each other in a cycle: ${[...path, name, call.name].join(' -> ')}.`));
+        continue;
+      }
+      visit(call.name, [...path, name]);
+    }
+    state.set(name, 'done');
+  };
+  for (const c of components) visit(c.name, []);
+  const pure = new Map();
+  const isPure = name => {
+    if (!pure.has(name)) {
+      const c = byName.get(name);
+      pure.set(name, !!c && !handlers.get(name) && c.setup.length === 0 && calls.get(name).every(call => isPure(call.name)));
+    }
+    return pure.get(name);
+  };
+  return { components: byName, resumable: name => !!handlers.get(name), pure: isPure };
+}
+
+function tagsIn(node, out = []) {
+  if (!node || typeof node !== 'object') return out;
+  if (Array.isArray(node)) { node.forEach(n => tagsIn(n, out)); return out; }
+  if (node.type === 'JSXElement' && node.openingElement.name.type === 'JSXIdentifier' && /^[A-Z]/.test(node.openingElement.name.name)) {
+    out.push({ name: node.openingElement.name.name, node });
+  }
+  for (const [key, value] of Object.entries(node)) if (key !== 'metadata' && key !== 'loc') tagsIn(value, out);
+  return out;
+}
+
+function hasEvent(node) {
+  if (!node || typeof node !== 'object') return false;
+  if (Array.isArray(node)) return node.some(hasEvent);
+  if (node.type === 'JSXAttribute' && node.name.type === 'JSXIdentifier' && /^on[A-Z]/.test(node.name.name)) return true;
+  return Object.entries(node).some(([key, value]) => key !== 'metadata' && key !== 'loc' && hasEvent(value));
 }

@@ -11,5 +11,5 @@ export default defineConfig({
   fullyParallel: false,
   workers: 1,
   use: { browserName: 'chromium', headless: true },
-  webServer: [serve('counter', 4281), serve('list', 4283), serve('resume', 4285)],
+  webServer: [serve('counter', 4281), serve('list', 4283), serve('resume', 4285), serve('nested', 4287)],
 });

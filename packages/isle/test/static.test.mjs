@@ -8,7 +8,7 @@ const load = code => import(`data:text/javascript;base64,${Buffer.from(code).toS
 test('a component without a track or a handler is HTML only: no snapshot, no client module', async () => {
   const out = compile(`export function Note({ text }: { text: string }) { return <p class="note">{text}</p>; }`, 'Note.tsrx');
   assert.deepEqual(out.diagnostics, []);
-  assert.equal((await load(out.server)).Note({ text: '<b>' }, { id: 'n' }), '<p class="note" data-isle="Note n">&lt;b&gt;</p>');
+  assert.equal((await load(out.server)).Note({ text: '<b>' }, { id: 'n' }), '<p class="note">&lt;b&gt;</p>');
   assert.equal(out.client.Note, null);
   assert.deepEqual(out.explain.map(e => [e.client, e.reasons, e.snapshot]), [[false, [], null]]);
 });

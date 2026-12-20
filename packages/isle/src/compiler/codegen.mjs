@@ -52,9 +52,14 @@ export function jsxText(value) {
  * @param {string} source
  * @param {{ contracts: 'strip' | 'keep' }} options
  */
-export function generateComponent(component, source, options, diagnostics) {
+/**
+ * @typedef {{ components: Map<string, import('./component.mjs').Component>, resumable: (name: string) => boolean,
+ *   pure: (name: string) => boolean }} World what the generator knows of the module's other components
+ */
+export function generateComponent(component, source, options, diagnostics, world) {
   const fail = (node, code, message) => diagnostics.push(diagnostic(source, node, code, message));
   const { env } = component;
+  const resumableHere = world.resumable(component.name);
   const pure = { mode: /** @type {const} */ ('pure'), loop: n => `$l_${n}` };
 
   // Derived values: their code and the states they read, through other derived values.
@@ -115,11 +120,14 @@ export function generateComponent(component, source, options, diagnostics) {
   const bindings = [];
   let markers = 0;
   const styles = [];
-  const clientRefs = { derived: new Set(), props: new Set(), wholeProps: false, consts: new Set() };
+  const clientRefs = { derived: new Set(), props: new Set(), wholeProps: false, consts: new Set(), imports: new Set(), components: new Set() };
+  const allImports = new Set();
+  const uses = [];
   const useInClient = compiled => {
     for (const d of compiled.derived) clientRefs.derived.add(d);
     for (const p of compiled.props) clientRefs.props.add(p);
     for (const c of compiled.consts) clientRefs.consts.add(c);
+    for (const i of compiled.imports) clientRefs.imports.add(i);
     if (compiled.wholeProps) clientRefs.wholeProps = true;
   };
 
@@ -154,6 +162,7 @@ export function generateComponent(component, source, options, diagnostics) {
 
   const pureIn = (node, loops) => {
     const compiled = compileExpr(node, source, loops.size ? new Map([...env, ...loops]) : env, pure, diagnostics);
+    for (const i of compiled.imports) allImports.add(i);
     return { compiled, deps: depsOf(compiled) };
   };
 
@@ -186,7 +195,7 @@ export function generateComponent(component, source, options, diagnostics) {
   // A control-flow block is a region: when it reads no state its HTML is written inline; when it does, it is a
   // function both modules share, and the browser re-renders it as a whole (a `@for` row by row, by key).
   const emitRegion = (node, ctx) => {
-    const inner = { ...ctx, top: false };
+    const inner = { ...ctx, top: false, calls: new Set(), boundary: [] };
     let body, kind;
     if (node.type === 'JSXIfExpression') {
       kind = 'if';
@@ -195,7 +204,15 @@ export function generateComponent(component, source, options, diagnostics) {
       kind = 'for';
       body = emitFor(node, inner);
     }
-    if (!(ctx.top && body.deps.size)) return { code: body.inline, deps: body.deps, compiled: body.compiled };
+    for (const name of inner.calls) ctx.calls.add(name);
+    if (!(ctx.top && body.deps.size)) {
+      ctx.boundary.push(...inner.boundary);
+      return { code: body.inline, deps: body.deps, compiled: body.compiled };
+    }
+    // The browser re-renders this region, so what it renders must be renderable there: no client child (whose state
+    // would be lost) and no static child with a setup (which runs on the server only).
+    if (inner.boundary.length) fail(inner.boundary[0], 'E_ISLE_COMPONENT_REGION', 'A client component inside a block that changes in the browser is not supported yet; place it outside.');
+    for (const name of inner.calls) needInClient(name, node);
     const id = markers++;
     const fn = `function $r${id}($S,$P,$K){${body.fn(id)}}`;
     bindings.push({ id, kind, attr: null, deps: [...body.deps], fn });
@@ -253,10 +270,11 @@ export function generateComponent(component, source, options, diagnostics) {
 
   const emitElement = (node, ctx) => {
     const opening = node.openingElement;
-    if (opening.name.type !== 'JSXIdentifier' || !/^[a-z]/.test(opening.name.name)) {
-      fail(opening, 'E_ISLE_COMPONENT_CALL', 'Calling a component from a template is not supported yet; write the markup here.');
+    if (opening.name.type !== 'JSXIdentifier') {
+      fail(opening, 'E_ISLE_COMPONENT_CALL', 'A tag is an HTML element or a component of this module, named by an identifier.');
       return { code: '', deps: new Set(), compiled: [] };
     }
+    if (/^[A-Z]/.test(opening.name.name)) return emitComponent(node, ctx);
     const tag = opening.name.name;
     const isRoot = node === component.root;
     let code = `$h+=${str('<' + tag)};`;
@@ -315,7 +333,7 @@ export function generateComponent(component, source, options, diagnostics) {
       if (captureCode.some(c => c !== '[]')) code += `$h+=' data-isle-c="'+$esc(JSON.stringify([${captureCode.join(',')}]))+'"';`;
     }
     if (dynamic.length) code += `$h+=${str(` data-isle-b="${dynamic.join(' ')}"`)};`;
-    if (isRoot) code += `$h+=' data-isle="${component.name} '+$esc($id)+'"';`;
+    if (isRoot && resumableHere) code += `$h+=' data-isle="${component.name} '+$esc($id)+'"';`;
     code += `$h+='>';`;
     const children = emitNodes(node.children, ctx);
     if (VOID.has(tag)) {
@@ -326,6 +344,57 @@ export function generateComponent(component, source, options, diagnostics) {
     for (const d of children.deps) deps.add(d);
     compiled.push(...children.compiled);
     return { code, deps, compiled };
+  };
+
+  const needInClient = (name, at) => {
+    if (!world.pure(name)) fail(at, 'E_ISLE_COMPONENT_REGION', `\`${name}\` has a setup, which runs on the server only; it cannot be re-rendered in the browser.`);
+    clientRefs.components.add(name);
+  };
+
+  // A client child is a root of its own (its id, its snapshot) and takes props that do not change. A static child is
+  // expanded in place; when its props read a track, it is a region of this component.
+  const emitComponent = (node, ctx) => {
+    const name = node.openingElement.name.name;
+    const none = { code: '', deps: new Set(), compiled: [] };
+    if (!world.components.has(name)) return fail(node, 'E_ISLE_COMPONENT_UNKNOWN', `\`${name}\` is not a component of this module.`), none;
+    if (!uses.includes(name)) uses.push(name);
+    if (node.children.some(c => c.type !== 'JSXText' || jsxText(c.value))) {
+      return fail(node, 'E_ISLE_COMPONENT_CHILDREN', 'Passing children to a component is not supported yet.'), none;
+    }
+    const entries = [];
+    const deps = new Set();
+    const compiled = [];
+    for (const attr of node.openingElement.attributes) {
+      if (attr.type !== 'JSXAttribute' || attr.name.type !== 'JSXIdentifier' || /^on[A-Z]/.test(attr.name.name) || ['key', 'ref'].includes(attr.name.name)) {
+        fail(attr, 'E_ISLE_COMPONENT_PROPS', 'A component takes named props with values; spreads, events, key and ref are not supported.');
+        continue;
+      }
+      const value = attr.value;
+      if (value === null) { entries.push(`${str(attr.name.name)}:true`); continue; }
+      if (value.type === 'Literal' || value.type === 'StringLiteral') { entries.push(`${str(attr.name.name)}:${str(value.value)}`); continue; }
+      if (value.type !== 'JSXExpressionContainer' || value.expression.type === 'JSXEmptyExpression') {
+        fail(attr, 'E_ISLE_COMPONENT_PROPS', `The value of \`${attr.name.name}\` is a string or an expression.`);
+        continue;
+      }
+      const prop = pureIn(value.expression, ctx.loops);
+      compiled.push(prop.compiled);
+      for (const d of prop.deps) deps.add(d);
+      entries.push(`${str(attr.name.name)}:(${prop.compiled.code})`);
+    }
+    const props = `{${entries.join(',')}}`;
+    if (world.resumable(name)) {
+      if (deps.size) fail(node, 'E_ISLE_COMPONENT_CAPTURE', `\`${name}\` resumes on its own; pass it values that do not change in the browser.`);
+      ctx.boundary.push(node);
+      return { code: `$h+=${name}(${props},{id:$id+'.'+(++$cn)});`, deps: new Set(), compiled };
+    }
+    ctx.calls.add(name);
+    const code = `$h+=${name}(${props});`;
+    if (!(ctx.top && deps.size)) return { code, deps, compiled };
+    needInClient(name, node);
+    const id = markers++;
+    bindings.push({ id, kind: 'if', attr: null, deps: [...deps], fn: `function $r${id}($S,$P,$K){let $h='';${code}return [0,$h];}` });
+    for (const c of compiled) useInClient(c);
+    return { code: `$h+='<!--[${id}-->'+$r${id}($S,$P,$K)[1]+'<!--]${id}-->';`, deps, compiled };
   };
 
   const eventHandler = (attr, ctx) => {
@@ -368,7 +437,8 @@ export function generateComponent(component, source, options, diagnostics) {
     }).join(',')}};`;
   })();
 
-  const root = emitElement(component.root, { top: true, loops: new Map(), hashes: [] });
+  const rootCtx = { top: true, loops: new Map(), hashes: [], calls: new Set(), boundary: [] };
+  const root = emitElement(component.root, rootCtx);
   flushPending();
   for (const h of handlers) useInClient(h);
 
@@ -392,6 +462,7 @@ export function generateComponent(component, source, options, diagnostics) {
 
   const states = component.setup.filter(v => v.kind === 'state');
   const resumable = handlers.length > 0;
+  const ids = resumable || rootCtx.boundary.length > 0;
   const derivedCode = [...derived].map(([name, c]) => `function $d_${name}($S,$P,$K){return (${c.code});}`).join('\n');
   const regionCode = bindings.filter(b => b.kind === 'if' || b.kind === 'for').map(b => b.fn).join('\n');
   const pick = (object, names) => `{${[...names].map(n => `${str(n)}:${object}[${str(n)}]`).join(',')}}`;
@@ -404,7 +475,7 @@ export function generateComponent(component, source, options, diagnostics) {
     propsCode,
     'const $K={},$S=[];',
     ...setupCode,
-    `const $id=$o.id??String(++$n);let $h='';`,
+    ids ? `const $id=$o.id??String(++$n);let $h='',$cn=0;` : `let $h='';`,
     root.code,
     resumable ? `$h+='<script type="isle/s" data-isle-s="'+$esc($id)+'">'+$json([$S,${snapshotProps},${pick('$K', clientRefs.consts)}])+'</script>';` : '',
     'return $h;}',
@@ -422,6 +493,7 @@ export function generateComponent(component, source, options, diagnostics) {
   const names = i => states[i].name;
   const explain = {
     name: component.name,
+    uses,
     client: states.length > 0 || handlers.length > 0,
     reasons: [
       ...component.setup.filter(v => v.kind !== 'const').map(v => `track ${v.name}`),
@@ -434,7 +506,7 @@ export function generateComponent(component, source, options, diagnostics) {
       ? { states: states.map(s => s.name), props: clientRefs.wholeProps ? ['*'] : [...clientRefs.props], consts: [...clientRefs.consts] }
       : null,
   };
-  return { server, client, handlers, styles, explain, deps: { derivedUsed: clientDerived } };
+  return { server, client, handlers, styles, explain, clientImports: clientRefs.imports, clientComponents: clientRefs.components, imports: allImports };
 }
 
 /** The loop's pattern with every bound name prefixed, as the template's references to them are. */
