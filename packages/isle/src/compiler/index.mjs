@@ -1,7 +1,7 @@
 // The isle target of TSRX: parse and analyze with @tsrx/core, then generate a server module that renders HTML and a
 // snapshot, and for each component a client module (the bindings) and one module per event handler.
 
-import { stripTypeScriptTypes } from 'node:module';
+import { transformSync } from 'oxc-transform';
 import { analyzeTsrx, parseModule } from '@tsrx/core';
 import { readModule } from './component.mjs';
 import { generateComponent, HELPERS, SERVER_HELPERS } from './codegen.mjs';
@@ -25,7 +25,13 @@ import { diagnostic, parseDiagnostic } from './diagnostics.mjs';
  * }} CompileResult
  */
 
-const strip = code => stripTypeScriptTypes(code, { mode: 'strip' });
+// Generated modules carry TypeScript that came from the source (annotations, `as`); oxc removes it. Imports are kept
+// as written: a module may import one only for what it does.
+const strip = code => {
+  const out = transformSync('isle.ts', code, { lang: 'ts', sourceType: 'module', typescript: { onlyRemoveTypeImports: true } });
+  if (out.errors.length) throw new Error(`isle: generated code does not parse: ${out.errors[0].message}`);
+  return out.code;
+};
 
 /**
  * @param {string} source
