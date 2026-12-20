@@ -1,0 +1,467 @@
+// Generates, for each component, the code that renders it on the server and the code a browser loads on its first
+// event. The template is emitted once as statements that append to `h`; the same emission serves the server render
+// and the client's re-render of a region, so both produce the same HTML for the same state.
+//
+// Markers in the HTML: `<!--[N-->…<!--]N-->` around a dynamic text or region, `<!--(N-->…<!--)N-->` around a row of
+// a dynamic `@for`, `data-isle-b="N …"` on an element with dynamic attributes, `data-isle-on="type:handler …"` on an
+// element with handlers and `data-isle-c` for the loop values its handlers capture.
+
+import { getStyleElementStylesheet, prepareStylesheetForRender, renderStylesheets } from '@tsrx/core';
+import { compileExpr, patternNames } from './expr.mjs';
+import { diagnostic } from './diagnostics.mjs';
+
+const VOID = new Set(['area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'source', 'track', 'wbr']);
+const escapeHtml = v => String(v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+const str = v => JSON.stringify(v);
+
+/** Helpers every generated module carries; each is a few bytes, and inlining them keeps the modules import-free. */
+export const HELPERS = [
+  `const $esc=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);`,
+  `const $str=v=>v==null||typeof v==='boolean'?'':String(v);`,
+  `const $txt=v=>$esc($str(v));`,
+  `const $attr=(n,v)=>v==null||v===false?'':v===true?' '+n+'=""':' '+n+'="'+$esc(v)+'"';`,
+  `const $cls=(v,x)=>{const c=v==null||typeof v==='boolean'?'':String(v);return c?c+' '+x:x};`,
+  `const $key=(seen,key)=>{if(seen.has(key))throw new Error('isle: duplicate key '+String(key));seen.add(key);return key};`,
+].join('\n');
+/** Only the server module serializes a snapshot; `<` is escaped so the JSON cannot close its script element. */
+export const SERVER_HELPERS = `let $n=0;const $json=v=>JSON.stringify(v).replace(/</g,'\\u003c').replace(/\\u2028/g,'\\\\u2028').replace(/\\u2029/g,'\\\\u2029');`;
+
+/** JSX text as React and TSRX read it: lines trimmed, line breaks between words become one space. */
+export function jsxText(value) {
+  const lines = value.split(/\r\n|\n|\r/);
+  let last = 0;
+  lines.forEach((line, i) => { if (/[^ \t]/.test(line)) last = i; });
+  let out = '';
+  lines.forEach((line, i) => {
+    let text = line.replace(/\t/g, ' ');
+    if (i !== 0) text = text.replace(/^[ ]+/, '');
+    if (i !== lines.length - 1) text = text.replace(/[ ]+$/, '');
+    if (text) out += i !== last ? text + ' ' : text;
+  });
+  return out;
+}
+
+/**
+ * @typedef {{ id: number, kind: 'text' | 'attr' | 'if' | 'for', attr: string | null, deps: number[], fn: string }} BindingCode
+ * @typedef {{ id: number, name: string | null, event: string | null, code: string, captures: string[], deps: Set<number>,
+ *   derived: Set<string>, props: Set<string>, wholeProps: boolean, consts: Set<string>, imports: Set<string>, calls: Set<number> }} HandlerCode
+ */
+
+/**
+ * @param {import('./component.mjs').Component} component
+ * @param {string} source
+ * @param {{ contracts: 'strip' | 'keep' }} options
+ */
+export function generateComponent(component, source, options, diagnostics) {
+  const fail = (node, code, message) => diagnostics.push(diagnostic(source, node, code, message));
+  const { env } = component;
+  const pure = { mode: /** @type {const} */ ('pure'), loop: n => `$l_${n}` };
+
+  // Derived values: their code and the states they read, through other derived values.
+  const derived = new Map();
+  for (const value of component.setup) if (value.kind === 'derived') derived.set(value.name, compileExpr(value.expr, source, env, pure, diagnostics));
+  const derivedDeps = new Map();
+  const resolveDerived = (name, path = []) => {
+    if (derivedDeps.has(name)) return derivedDeps.get(name);
+    if (path.includes(name)) {
+      fail(component.setup.find(v => v.name === name).expr, 'E_ISLE_DERIVED_CYCLE', `Derived values read each other in a cycle: ${[...path, name].join(' -> ')}.`);
+      return new Set();
+    }
+    const out = new Set(derived.get(name).reads);
+    for (const d of derived.get(name).derived) for (const i of resolveDerived(d, [...path, name])) out.add(i);
+    derivedDeps.set(name, out);
+    return out;
+  };
+  const depsOf = compiled => {
+    const out = new Set(compiled.reads);
+    for (const d of compiled.derived) for (const i of resolveDerived(d)) out.add(i);
+    return out;
+  };
+
+  // Handlers get ids in the order the template uses them; a named handler only another handler calls comes after.
+  /** @type {HandlerCode[]} */
+  const handlers = [];
+  const pending = [];
+  let nextHandler = 0;
+  const handlerId = binding => {
+    if (binding.id < 0) {
+      binding.id = nextHandler++;
+      pending.push(binding);
+    }
+    return binding.id;
+  };
+  const compileHandler = (id, fn, name, event, loopEnv) => {
+    const captures = [];
+    const compiled = compileExpr(fn, source, loopEnv, {
+      mode: 'handler',
+      loop: n => { if (!captures.includes(n)) captures.push(n); return `$C[${captures.indexOf(n)}]`; },
+      handler: b => `((...a)=>$h${handlerId(b)}($S,$P,$K,[],...a))`,
+    }, diagnostics);
+    const code = fn.type === 'FunctionDeclaration' ? `(${compiled.code.replace(/^function\s+[\w$]+/, 'function')})` : `(${compiled.code})`;
+    handlers[id] = {
+      id, name, event, code, captures, deps: new Set(compiled.reads), derived: compiled.derived, props: compiled.props,
+      wholeProps: compiled.wholeProps, consts: compiled.consts, imports: compiled.imports, calls: compiled.handlers,
+    };
+  };
+  const flushPending = () => {
+    while (pending.length) {
+      const binding = pending.shift();
+      const named = component.named.find(n => n.binding === binding);
+      compileHandler(binding.id, named.fn, named.name, handlers[binding.id]?.event ?? null, env);
+    }
+  };
+
+  /** @type {BindingCode[]} */
+  const bindings = [];
+  let markers = 0;
+  const styles = [];
+  const clientRefs = { derived: new Set(), props: new Set(), wholeProps: false, consts: new Set() };
+  const useInClient = compiled => {
+    for (const d of compiled.derived) clientRefs.derived.add(d);
+    for (const p of compiled.props) clientRefs.props.add(p);
+    for (const c of compiled.consts) clientRefs.consts.add(c);
+    if (compiled.wholeProps) clientRefs.wholeProps = true;
+  };
+
+  /**
+   * Emits statements appending the nodes' HTML to `h`.
+   * @param {any[]} nodes
+   * @param {{ top: boolean, loops: Map<string, any>, hashes: string[] }} ctx
+   * @returns {{ code: string, deps: Set<number>, compiled: any[] }}
+   */
+  const emitNodes = (nodes, ctx) => {
+    let code = '';
+    const deps = new Set();
+    const compiled = [];
+    const styleNodes = nodes.filter(n => n.type === 'JSXStyleElement');
+    let hashes = ctx.hashes;
+    if (styleNodes.length) {
+      hashes = [...hashes, styleNodes[0].metadata.styleScopeHash];
+      for (const node of styleNodes) {
+        const sheet = getStyleElementStylesheet(node);
+        if (sheet) styles.push(renderStylesheets([prepareStylesheetForRender(sheet, 'scope')]));
+      }
+    }
+    for (const node of nodes) {
+      if (node.type === 'JSXStyleElement') continue;
+      const out = emitNode(node, { ...ctx, hashes });
+      code += out.code;
+      for (const d of out.deps) deps.add(d);
+      compiled.push(...out.compiled);
+    }
+    return { code, deps, compiled };
+  };
+
+  const pureIn = (node, loops) => {
+    const compiled = compileExpr(node, source, loops.size ? new Map([...env, ...loops]) : env, pure, diagnostics);
+    return { compiled, deps: depsOf(compiled) };
+  };
+
+  const emitNode = (node, ctx) => {
+    switch (node.type) {
+      case 'JSXText': {
+        const text = jsxText(node.value);
+        return { code: text ? `$h+=${str(escapeHtml(text))};` : '', deps: new Set(), compiled: [] };
+      }
+      case 'JSXExpressionContainer': {
+        if (node.expression.type === 'JSXEmptyExpression') return { code: '', deps: new Set(), compiled: [] };
+        const { compiled, deps } = pureIn(node.expression, ctx.loops);
+        if (ctx.top && deps.size) {
+          const id = markers++;
+          bindings.push({ id, kind: 'text', attr: null, deps: [...deps], fn: `($S,$P,$K)=>$str(${compiled.code})` });
+          useInClient(compiled);
+          return { code: `$h+='<!--[${id}-->'+$txt(${compiled.code})+'<!--]${id}-->';`, deps, compiled: [compiled] };
+        }
+        return { code: `$h+=$txt(${compiled.code});`, deps, compiled: [compiled] };
+      }
+      case 'JSXFragment': return emitNodes(node.children, ctx);
+      case 'JSXElement': return emitElement(node, ctx);
+      case 'JSXIfExpression': case 'JSXForExpression': return emitRegion(node, ctx);
+      default:
+        fail(node, 'E_ISLE_TEMPLATE', `\`${node.type}\` is not supported in an isle template yet.`);
+        return { code: '', deps: new Set(), compiled: [] };
+    }
+  };
+
+  // A control-flow block is a region: when it reads no state its HTML is written inline; when it does, it is a
+  // function both modules share, and the browser re-renders it as a whole (a `@for` row by row, by key).
+  const emitRegion = (node, ctx) => {
+    const inner = { ...ctx, top: false };
+    let body, kind;
+    if (node.type === 'JSXIfExpression') {
+      kind = 'if';
+      body = emitIf(node, inner);
+    } else {
+      kind = 'for';
+      body = emitFor(node, inner);
+    }
+    if (!(ctx.top && body.deps.size)) return { code: body.inline, deps: body.deps, compiled: body.compiled };
+    const id = markers++;
+    const fn = `function $r${id}($S,$P,$K){${body.fn(id)}}`;
+    bindings.push({ id, kind, attr: null, deps: [...body.deps], fn });
+    for (const c of body.compiled) useInClient(c);
+    const join = kind === 'if' ? `$r${id}($S,$P,$K)[1]` : `$r${id}($S,$P,$K).map(r=>r[1]).join('')`;
+    return { code: `$h+='<!--[${id}-->'+${join}+'<!--]${id}-->';`, deps: body.deps, compiled: body.compiled };
+  };
+
+  const emitIf = (node, ctx) => {
+    const branches = [];
+    for (let at = node; at; ) {
+      if (at.type === 'BlockStatement') { branches.push({ test: null, body: at }); break; }
+      branches.push({ test: at.test, body: at.consequent });
+      at = at.alternate;
+    }
+    const deps = new Set();
+    const compiled = [];
+    const parts = branches.map(branch => {
+      const test = branch.test && pureIn(branch.test, ctx.loops);
+      if (test) { for (const d of test.deps) deps.add(d); compiled.push(test.compiled); }
+      const out = emitNodes(branch.body.body, ctx);
+      for (const d of out.deps) deps.add(d);
+      compiled.push(...out.compiled);
+      return { test: test?.compiled.code ?? null, code: out.code };
+    });
+    const chain = wrap => parts.map((part, i) => `${i ? 'else ' : ''}${part.test === null ? '' : `if(${part.test})`}{${wrap(part.code, i)}}`).join('');
+    return {
+      deps, compiled,
+      inline: chain(code => code),
+      fn: () => `let $h='',$b=-1;${chain((code, i) => `$b=${i};${code}`)}return [$b,$h];`,
+    };
+  };
+
+  const emitFor = (node, ctx) => {
+    const declaration = node.left;
+    const pattern = declaration.declarations[0].id;
+    const names = patternNames(pattern);
+    if (node.index) names.add(node.index.name);
+    const loops = new Map(ctx.loops);
+    for (const name of names) loops.set(name, { kind: 'loop', name });
+    const right = pureIn(node.right, ctx.loops);
+    const key = node.key ? pureIn(node.key, loops) : null;
+    if (!key) fail(node, 'E_ISLE_FOR_KEY', 'A `@for` that changes in the browser needs `key …`; give every `@for` a key.');
+    const body = emitNodes(node.body.body, { ...ctx, loops });
+    const empty = node.empty ? emitNodes(node.empty.body, ctx) : null;
+    const deps = new Set([...right.deps, ...(key?.deps ?? []), ...body.deps, ...(empty?.deps ?? [])]);
+    const compiled = [right.compiled, ...(key ? [key.compiled] : []), ...body.compiled, ...(empty?.compiled ?? [])];
+    const head = `for(const ${renamePattern(pattern, source)} of (${right.compiled.code}))`;
+    const index = node.index ? `$l_${node.index.name}` : '$i';
+    const inline = `{let ${index}=0;${head}{${body.code}${index}++;}${empty ? `if(${index}===0){${empty.code}}` : ''}}`;
+    const fn = id => `const $rows=[],$seen=new Set();let ${index}=0;${head}{let $h='';${body.code}$rows.push([$key($seen,${key ? key.compiled.code : index}),'<!--(${id}-->'+$h+'<!--)${id}-->']);${index}++;}`
+      + `${empty ? `if(!$rows.length){let $h='';${empty.code}$rows.push([null,'<!--(${id}-->'+$h+'<!--)${id}-->']);}` : ''}return $rows;`;
+    return { deps, compiled, inline, fn };
+  };
+
+  const emitElement = (node, ctx) => {
+    const opening = node.openingElement;
+    if (opening.name.type !== 'JSXIdentifier' || !/^[a-z]/.test(opening.name.name)) {
+      fail(opening, 'E_ISLE_COMPONENT_CALL', 'Calling a component from a template is not supported yet; write the markup here.');
+      return { code: '', deps: new Set(), compiled: [] };
+    }
+    const tag = opening.name.name;
+    const isRoot = node === component.root;
+    let code = `$h+=${str('<' + tag)};`;
+    const deps = new Set();
+    const compiled = [];
+    const dynamic = [];
+    const events = [];
+    let hasClass = false;
+    const hash = ctx.hashes.join(' ');
+    for (const attr of opening.attributes) {
+      if (attr.type !== 'JSXAttribute' || attr.name.type !== 'JSXIdentifier') {
+        fail(attr, 'E_ISLE_ATTRIBUTE', 'Spread and namespaced attributes are not supported.');
+        continue;
+      }
+      const name = attr.name.name;
+      if (/^on[A-Z]/.test(name)) { events.push(attr); continue; }
+      if (name === 'key' || name === 'ref' || name === 'className') {
+        fail(attr, 'E_ISLE_ATTRIBUTE', name === 'className' ? 'Write `class`.' : `\`${name}\` is not supported yet.`);
+        continue;
+      }
+      if (name === 'data-veriss' && options.contracts !== 'keep') continue;
+      const isClass = name === 'class' && hash;
+      if (name === 'class') hasClass = true;
+      const value = attr.value;
+      if (value === null || value.type === 'Literal' || value.type === 'StringLiteral') {
+        const text = value === null ? '' : String(value.value);
+        code += `$h+=${str(` ${name}="${escapeHtml(isClass ? (text ? `${text} ${hash}` : hash) : text)}"`)};`;
+        continue;
+      }
+      if (value.type !== 'JSXExpressionContainer' || value.expression.type === 'JSXEmptyExpression') {
+        fail(attr, 'E_ISLE_ATTRIBUTE', `The value of \`${name}\` is a string or an expression.`);
+        continue;
+      }
+      const { compiled: expr, deps: d } = pureIn(value.expression, ctx.loops);
+      compiled.push(expr);
+      for (const x of d) deps.add(x);
+      const valueCode = isClass ? `$cls(${expr.code},${str(hash)})` : `(${expr.code})`;
+      if (ctx.top && d.size) {
+        const id = markers++;
+        dynamic.push(id);
+        bindings.push({ id, kind: 'attr', attr: name, deps: [...d], fn: `($S,$P,$K)=>${valueCode}` });
+        useInClient(expr);
+      }
+      code += `$h+=$attr(${str(name)},${valueCode});`;
+    }
+    if (hash && !hasClass) code += `$h+=${str(` class="${hash}"`)};`;
+    if (events.length) {
+      const entries = [], captureCode = [];
+      for (const attr of events) {
+        const handler = eventHandler(attr, ctx);
+        if (!handler) continue;
+        entries.push(`${handler.event}:${handler.id}`);
+        captureCode.push(`[${handler.captures.join(',')}]`);
+      }
+      code += `$h+=${str(` data-isle-on="${entries.join(' ')}"`)};`;
+      if (captureCode.some(c => c !== '[]')) code += `$h+=' data-isle-c="'+$esc(JSON.stringify([${captureCode.join(',')}]))+'"';`;
+    }
+    if (dynamic.length) code += `$h+=${str(` data-isle-b="${dynamic.join(' ')}"`)};`;
+    if (isRoot) code += `$h+=' data-isle="${component.name} '+$esc($id)+'"';`;
+    code += `$h+='>';`;
+    const children = emitNodes(node.children, ctx);
+    if (VOID.has(tag)) {
+      if (node.children.some(c => c.type !== 'JSXText' || jsxText(c.value))) fail(node, 'E_ISLE_VOID', `\`<${tag}>\` has no children.`);
+    } else {
+      code += children.code + `$h+=${str(`</${tag}>`)};`;
+    }
+    for (const d of children.deps) deps.add(d);
+    compiled.push(...children.compiled);
+    return { code, deps, compiled };
+  };
+
+  const eventHandler = (attr, ctx) => {
+    const event = attr.name.name.slice(2).toLowerCase();
+    const expression = attr.value?.type === 'JSXExpressionContainer' ? attr.value.expression : null;
+    if (expression?.type === 'Identifier' && env.get(expression.name)?.kind === 'handler' && !ctx.loops.has(expression.name)) {
+      const binding = env.get(expression.name);
+      const id = handlerId(binding);
+      if (!handlers[id]) handlers[id] = { event };
+      return { event, id, captures: [] };
+    }
+    if (expression?.type === 'ArrowFunctionExpression' || expression?.type === 'FunctionExpression') {
+      const id = nextHandler++;
+      handlers[id] = /** @type {any} */ ({});
+      compileHandler(id, expression, null, event, ctx.loops.size ? new Map([...env, ...ctx.loops]) : env);
+      return { event, id, captures: handlers[id].captures };
+    }
+    fail(attr, 'E_ISLE_EVENT', `\`${attr.name.name}\` takes a handler declared in the setup or an inline function.`);
+    return null;
+  };
+
+  // Setup: constants and initial states, in the order they are written. Neither may read a track.
+  const setupCode = [];
+  for (const value of component.setup) {
+    if (value.kind === 'derived') continue;
+    const compiled = compileExpr(value.init, source, env, pure, diagnostics);
+    if (compiled.reads.size || compiled.derived.size) {
+      fail(value.init, 'E_ISLE_SETUP_READ', `\`${value.name}\` is computed once on the server; read a track in \`track(() => …)\` instead.`);
+    }
+    setupCode.push(value.kind === 'const' ? `$K.${value.name}=(${compiled.code});` : `$S[${value.index}]=(${compiled.code});`);
+  }
+  const propsCode = (() => {
+    const { props } = component;
+    if (props.kind === 'none') return 'const $P={};';
+    if (props.kind === 'props') return 'const $P=$props??{};';
+    return `const $P={${props.fields.map(f => {
+      if (!f.fallback) return `${str(f.key)}:$props?.[${str(f.key)}]`;
+      const fallback = compileExpr(f.fallback, source, env, pure, diagnostics).code;
+      return `${str(f.key)}:$props?.[${str(f.key)}]===undefined?(${fallback}):$props[${str(f.key)}]`;
+    }).join(',')}};`;
+  })();
+
+  const root = emitElement(component.root, { top: true, loops: new Map(), hashes: [] });
+  flushPending();
+  for (const h of handlers) useInClient(h);
+
+  // Derived values the client reads, and what they read in turn.
+  const clientDerived = new Set();
+  const addDerived = name => {
+    if (clientDerived.has(name)) return;
+    clientDerived.add(name);
+    useInClient(derived.get(name));
+    for (const d of derived.get(name).derived) addDerived(d);
+  };
+  for (const d of [...clientRefs.derived]) addDerived(d);
+
+  // A handler touches the states it reads or writes, and those of the handlers it calls.
+  const touches = id => {
+    const seen = new Set(), out = new Set();
+    const visit = i => { if (seen.has(i)) return; seen.add(i); for (const d of handlers[i].deps) out.add(d); for (const c of handlers[i].calls) visit(c); };
+    visit(id);
+    return [...out].sort((a, b) => a - b);
+  };
+
+  const states = component.setup.filter(v => v.kind === 'state');
+  const resumable = handlers.length > 0;
+  const derivedCode = [...derived].map(([name, c]) => `function $d_${name}($S,$P,$K){return (${c.code});}`).join('\n');
+  const regionCode = bindings.filter(b => b.kind === 'if' || b.kind === 'for').map(b => b.fn).join('\n');
+  const pick = (object, names) => `{${[...names].map(n => `${str(n)}:${object}[${str(n)}]`).join(',')}}`;
+  const snapshotProps = clientRefs.wholeProps ? '$P' : pick('$P', clientRefs.props);
+
+  const server = [
+    derivedCode,
+    regionCode,
+    `export function ${component.name}($props,$o={}){`,
+    propsCode,
+    'const $K={},$S=[];',
+    ...setupCode,
+    `const $id=$o.id??String(++$n);let $h='';`,
+    root.code,
+    resumable ? `$h+='<script type="isle/s" data-isle-s="'+$esc($id)+'">'+$json([$S,${snapshotProps},${pick('$K', clientRefs.consts)}])+'</script>';` : '',
+    'return $h;}',
+  ].filter(Boolean).join('\n');
+
+  const client = resumable ? [
+    HELPERS,
+    derivedCode,
+    regionCode,
+    `export const b=[${bindings.map(b => `[${str(b.deps)},${str(b.kind[0])},${b.id},${str(b.attr)},${b.kind === 'if' || b.kind === 'for' ? `$r${b.id}` : b.fn}]`).join(',')}];`,
+    `export const w=[${handlers.map(h => str(touches(h.id))).join(',')}];`,
+    [...derived.keys()].length ? `export {${[...derived.keys()].map(n => `$d_${n}`).join(',')}};` : '',
+  ].filter(Boolean).join('\n') : null;
+
+  const names = i => states[i].name;
+  const explain = {
+    name: component.name,
+    client: states.length > 0 || handlers.length > 0,
+    reasons: [
+      ...component.setup.filter(v => v.kind !== 'const').map(v => `track ${v.name}`),
+      ...handlers.map(h => (h.name ? `handler ${h.name}` : `handler #${h.id} (${h.event})`)),
+    ],
+    states: states.map(s => s.name),
+    handlers: handlers.map(h => ({ id: h.id, name: h.name, event: h.event, touches: touches(h.id).map(names) })),
+    bindings: bindings.map(b => ({ id: b.id, kind: b.kind, attr: b.attr, reads: b.deps.map(names) })),
+    snapshot: resumable
+      ? { states: states.map(s => s.name), props: clientRefs.wholeProps ? ['*'] : [...clientRefs.props], consts: [...clientRefs.consts] }
+      : null,
+  };
+  return { server, client, handlers, styles, explain, deps: { derivedUsed: clientDerived } };
+}
+
+/** The loop's pattern with every bound name prefixed, as the template's references to them are. */
+function renamePattern(pattern, source) {
+  const edits = [];
+  (function visit(node) {
+    if (!node) return;
+    switch (node.type) {
+      case 'Identifier': edits.push({ start: node.start, end: node.start + node.name.length, text: `$l_${node.name}` }); break;
+      case 'ObjectPattern': for (const p of node.properties) {
+        if (p.type === 'RestElement') { visit(p.argument); continue; }
+        if (p.shorthand) {
+          const local = p.value.type === 'AssignmentPattern' ? p.value.left : p.value;
+          edits.push({ start: local.start, end: local.start + local.name.length, text: `${local.name}: $l_${local.name}` });
+          if (p.value.type === 'AssignmentPattern') visitDefault(p.value.right);
+        } else visit(p.value);
+      } break;
+      case 'ArrayPattern': node.elements.forEach(visit); break;
+      case 'RestElement': visit(node.argument); break;
+      case 'AssignmentPattern': visit(node.left); visitDefault(node.right); break;
+    }
+  })(pattern);
+  function visitDefault(node) {
+    throw Object.assign(new Error('isle: a default value in a @for pattern is not supported'), { node });
+  }
+  edits.sort((a, b) => a.start - b.start);
+  let out = '', at = pattern.start;
+  for (const e of edits) { out += source.slice(at, e.start) + e.text; at = e.end; }
+  return out + source.slice(at, pattern.end);
+}

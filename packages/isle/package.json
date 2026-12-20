@@ -1,0 +1,23 @@
+{
+  "name": "isle",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "A resumable UI library compiled from TSRX, with layout contracts checked by veriss.",
+  "exports": {
+    ".": "./src/index.mjs",
+    "./compiler": "./src/compiler/index.mjs",
+    "./loader": "./src/runtime/loader.mjs",
+    "./vite": "./src/vite.mjs"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.mjs"
+  },
+  "dependencies": {
+    "@tsrx/core": "0.13.3"
+  },
+  "peerDependencies": {
+    "vite": "^8.3.5"
+  },
+  "engines": { "node": ">=24" }
+}
