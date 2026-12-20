@@ -4,6 +4,7 @@
 import { readFile } from 'node:fs/promises';
 import { runnerImport } from 'vite';
 import { compile } from './compiler/index.mjs';
+import { CAPTURE } from './runtime/loader.mjs';
 
 const ENTRY = '/@isle/entry';
 const RESOLVED_ENTRY = '\0isle-entry';
@@ -53,6 +54,9 @@ export function isle(options) {
     },
   };
 
+  const resumedOf = result => [...new Set(mounts.map(m => m.component))].filter(name => result.client[name]);
+  const eventsOf = result => [...new Set(resumedOf(result).flatMap(name => result.handlers[name].map(h => h.event).filter(Boolean)))];
+
   const render = async () => {
     const source = await readFile(entry, 'utf8');
     const result = compiled(entry, source);
@@ -79,8 +83,8 @@ export function isle(options) {
     async load(id) {
       if (id !== RESOLVED_ENTRY) return;
       const result = compiled(entry, await readFile(entry, 'utf8'));
-      const resumed = [...new Set(mounts.map(m => m.component))].filter(name => result.client[name]);
-      const events = [...new Set(resumed.flatMap(name => result.handlers[name].map(h => h.event).filter(Boolean)))];
+      const resumed = resumedOf(result);
+      const events = eventsOf(result);
       // In a build each chunk is emitted and imported by its URL: Vite wraps a plain dynamic import in a preload
       // helper of about 2.5 kB, which would outweigh the loader.
       const load = id => (building
@@ -99,7 +103,10 @@ export function isle(options) {
           html: html.replace('<!--isle:ssr-->', () => rendered),
           tags: [
             ...(result.css ? [{ tag: 'style', attrs: { 'data-isle': '' }, children: result.css, injectTo: /** @type {const} */ ('head') }] : []),
-            ...(resumes ? [{ tag: 'script', attrs: { type: 'module', src: ENTRY }, injectTo: /** @type {const} */ ('body') }] : []),
+            ...(resumes ? [
+              { tag: 'script', children: CAPTURE(eventsOf(result)), injectTo: /** @type {const} */ ('head-prepend') },
+              { tag: 'script', attrs: { type: 'module', src: ENTRY }, injectTo: /** @type {const} */ ('body') },
+            ] : []),
           ],
         };
       },

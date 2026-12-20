@@ -13,7 +13,22 @@ const roots = new WeakMap();
 export function start(components, events) {
   const listener = event => dispatch(event, components);
   for (const type of events) document.addEventListener(type, listener);
+  // Events the inline capture (CAPTURE below) queued before this module arrived. Its listener comes off in this
+  // same task, after ours went on, so no event is both queued and handled.
+  const early = globalThis.$isle;
+  if (early) {
+    early.off();
+    delete globalThis.$isle;
+    for (const event of early.q) dispatch(event, components);
+  }
 }
+
+/**
+ * The inline script the page runs first: it queues the events isle handles until the loader takes over. A module
+ * script runs after the document is parsed, so without it a click on server HTML before then would be lost.
+ * @param {string[]} events
+ */
+export const CAPTURE = events => `(()=>{const q=[],t=${JSON.stringify(events)},f=e=>{q.push(e);if(e.type==='submit'&&e.target.closest?.('[data-isle-on]'))e.preventDefault()};for(const x of t)document.addEventListener(x,f,true);globalThis.$isle={q,off:()=>{for(const x of t)document.removeEventListener(x,f,true)}}})()`;
 
 function dispatch(event, components) {
   let el = event.target instanceof Element ? event.target : event.target?.parentElement;
