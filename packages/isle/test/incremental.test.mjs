@@ -32,8 +32,12 @@ test('after a module changes, only the summaries that read it are made again', a
   const first = made(check);
   fs[`${dir}Card.tsrx`] = fs[`${dir}Card.tsrx`].replace('font-size: 20px', 'font-size: 24px');
   assert.deepEqual(await check(input(fs)), await checkWithVeriss(input(fs)));
-  // Card and Badge (a summary reads its whole module, whose text its fingerprint names) and Panel, which renders Badge;
-  // Counter's is as it was.
+  // Card's alone: a summary is made from its component's part of the module (veriss ADR 0032), so Badge, in the same
+  // module, and Panel, which renders Badge, are as they were, and so is Counter.
   assert.equal(first, 4);
+  assert.equal(made(check), first + 1);
+  // (the control: a change to Badge makes Badge's again, and Panel's, which renders it)
+  fs[`${dir}Card.tsrx`] = fs[`${dir}Card.tsrx`].replace('<p class="badge">Level', '<p class="badge">Rank');
+  assert.deepEqual(await check(input(fs)), await checkWithVeriss(input(fs)));
   assert.equal(made(check), first + 3);
 });
