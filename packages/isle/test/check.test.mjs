@@ -66,16 +66,26 @@ test('isle layout checks a file\'s components and exits 1 on a violation, 0 when
   const fixed = run(write('Fixed.tsrx', banner('max-width')), 'Banner');
   assert.equal(fixed.status, 0, fixed.stdout + fixed.stderr);
   assert.match(fixed.stdout, /verified/);
-  // An imported child is read through its summary; one placed in an auto column asks for its own width, which a
-  // summary does not give, so the file stays Unknown.
-  write('Tag.tsrx', 'export function Tag() @{ <div class="tag">new</div> }');
-  const open = run(write('Open.tsrx', `import { Tag } from './Tag.tsrx';
+  // An imported child is read through its summary, which gives its width: in an auto column it is verified. A child
+  // in a vertical writing mode has a geometry its summary does not give, so the file stays Unknown.
+  const tag = css => `export function Tag() @{
+  <div class="wrap">
+    <div class="tag">new</div>
+    <style>.tag { ${css} }</style>
+  </div>
+}`;
+  const bar = write('Bar.tsrx', `import { Tag } from './Tag.tsrx';
 export function Bar() @{
   <div class="bar">
     <Tag />
     <style>.bar { display: grid; grid-template-columns: auto; }</style>
   </div>
-}`), 'Bar');
+}`);
+  write('Tag.tsrx', tag('width: 100px;'));
+  const sized = run(bar, 'Bar');
+  assert.equal(sized.status, 0, sized.stdout + sized.stderr);
+  write('Tag.tsrx', tag('writing-mode: vertical-rl;'));
+  const open = run(bar, 'Bar');
   assert.equal(open.status, 3, open.stdout + open.stderr);
   assert.match(open.stdout, /unknown/);
 });
