@@ -32,11 +32,11 @@
   "dependencies": {
     "@tsrx/core": "0.13.3",
     "oxc-transform": "0.144.0",
-    "veriss": "github:mizchi/veriss#28e46e295d2c58c23557c841891dbd45a7ffabee&path:packages/veriss",
-    "veriss-adapter-core": "github:mizchi/veriss#28e46e295d2c58c23557c841891dbd45a7ffabee&path:packages/adapter-core",
-    "veriss-react": "github:mizchi/veriss#28e46e295d2c58c23557c841891dbd45a7ffabee&path:packages/react-adapter",
-    "veriss-solid": "github:mizchi/veriss#28e46e295d2c58c23557c841891dbd45a7ffabee&path:packages/solid-adapter",
-    "veriss-tsrx": "github:mizchi/veriss#28e46e295d2c58c23557c841891dbd45a7ffabee&path:packages/tsrx-adapter"
+    "veriss": "github:mizchi/veriss#96dbb34226bb21feda5cb6f3d615c4421f89261e&path:packages/veriss",
+    "veriss-adapter-core": "github:mizchi/veriss#96dbb34226bb21feda5cb6f3d615c4421f89261e&path:packages/adapter-core",
+    "veriss-react": "github:mizchi/veriss#96dbb34226bb21feda5cb6f3d615c4421f89261e&path:packages/react-adapter",
+    "veriss-solid": "github:mizchi/veriss#96dbb34226bb21feda5cb6f3d615c4421f89261e&path:packages/solid-adapter",
+    "veriss-tsrx": "github:mizchi/veriss#96dbb34226bb21feda5cb6f3d615c4421f89261e&path:packages/tsrx-adapter"
   },
   "peerDependencies": {
     "vite": "^8.3.5"
