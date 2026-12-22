@@ -111,3 +111,73 @@ test('the examples are verified, children in the same module included', async ()
     assert.equal(verdict.status, 'verified', `${path}\n${verdict.report}`);
   }
 });
+
+// An imported module's components are checked through their summaries; a style mistake in that module (a rule the
+// tsrx compiler removes) does not change a summary, so each component the verdict rests on is also checked on its own,
+// and its CSS mistakes are reported at their line in that module. The rest of what that check finds is about the
+// component as a page of its own (no main, no h1) or at widths its parent may not give it: the parent's check judges it.
+test('a style mistake in an imported module is reported at its line; the rest of that component\'s own check is not', async () => {
+  const { mkdtempSync, writeFileSync, readFileSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const { join } = await import('node:path');
+  const dir = mkdtempSync(join(tmpdir(), 'isle-deps-'));
+  const parts = `export function Tag({ text }: { text: string }) @{
+  <p class="tag">
+    <span class="text">{text}</span>
+    <style>
+      .tag { color: red; }
+      .text { display: block; }
+    </style>
+  </p>
+}
+`;
+  const page = `import { Tag } from './parts.tsrx';
+export function Page() {
+  return <main class="page"><Tag text="New" /></main>;
+}
+`;
+  writeFileSync(join(dir, 'parts.tsrx'), parts);
+  writeFileSync(join(dir, 'Page.tsrx'), page);
+  const file = join(dir, 'Page.tsrx'), resolve = f => { try { return readFileSync(f, 'utf8'); } catch { return undefined; } };
+  const verdict = await checkWithVeriss({ file, source: page, mounts: [{ component: 'Page' }], resolve });
+  assert.match(verdict.report, /parts\.tsrx:5 +warning +W_CSS_SELECTOR_UNMATCHED +\.tag/, verdict.report);
+  assert.match(verdict.warnings, /parts\.tsrx:5 +warning +W_CSS_SELECTOR_UNMATCHED/);
+  assert.equal(verdict.status, 'verified', verdict.report);
+  assert.doesNotMatch(verdict.report, /parts\.tsrx.*W_A11Y_/, verdict.report);
+  // (the control: written right, nothing is reported)
+  writeFileSync(join(dir, 'parts.tsrx'), parts.replace('.tag { color: red; }', '.text { font-weight: 700; }'));
+  const fixed = await checkWithVeriss({ file, source: page, mounts: [{ component: 'Page' }], resolve });
+  assert.equal(fixed.warnings, '', fixed.report);
+  assert.equal(fixed.status, 'verified', fixed.report);
+});
+
+// (A component that overflows on its own at the narrow widths, which its parent hides it at: its own check is violated,
+// the parent's verified, and the parent's verdict is not changed by the child's own.)
+test('an imported component\'s own layout findings do not change the parent\'s verdict', async () => {
+  const { mkdtempSync, writeFileSync, readFileSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const { join } = await import('node:path');
+  const dir = mkdtempSync(join(tmpdir(), 'isle-deps-'));
+  writeFileSync(join(dir, 'parts.tsrx'), `export function Wide({ text }: { text: string }) @{
+  <div class="wide">
+    <p class="text">{text}</p>
+    <style>.text { width: 400px; }</style>
+  </div>
+}
+`);
+  const page = `import { Wide } from './parts.tsrx';
+export function Page() @{
+  <main class="page">
+    <div class="slot"><Wide text="Long" /></div>
+    <style>@media (max-width: 479px) { .slot { display: none; } }</style>
+  </main>
+}
+`;
+  writeFileSync(join(dir, 'Page.tsrx'), page);
+  const resolve = f => { try { return readFileSync(f, 'utf8'); } catch { return undefined; } };
+  const alone = await checkWithVeriss({ file: join(dir, 'parts.tsrx'), source: resolve(join(dir, 'parts.tsrx')), mounts: [{ component: 'Wide' }] });
+  assert.equal(alone.status, 'violated', alone.report);
+  const verdict = await checkWithVeriss({ file: join(dir, 'Page.tsrx'), source: page, mounts: [{ component: 'Page' }], resolve });
+  assert.equal(verdict.status, 'verified', verdict.report);
+  assert.doesNotMatch(verdict.report, /parts\.tsrx/, verdict.report);
+});

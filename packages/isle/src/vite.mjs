@@ -18,7 +18,7 @@ const LOADER = new URL('./runtime/loader.mjs', import.meta.url).pathname;
  *   entry: string,
  *   mounts?: Mount[],
  *   contracts?: 'strip' | 'keep',
- *   check?: (input: { file: string, source: string, mounts: Mount[], resolve: (file: string) => string | undefined }) => Promise<{ ok: boolean, report?: string }>,
+ *   check?: (input: { file: string, source: string, mounts: Mount[], resolve: (file: string) => string | undefined }) => Promise<{ ok: boolean, report?: string, warnings?: string }>,
  * }} IsleOptions
  */
 
@@ -28,6 +28,8 @@ export function isle(options) {
   /** @type {import('vite').ViteDevServer | undefined} */
   let server;
   let building = false;
+  /** @type {import('vite').Logger | undefined} */
+  let logger;
   const cache = new Map();
   // A module compiles with the modules it imports; `code` is the module's text as Vite has it.
   const graph = async (file, code) => {
@@ -79,6 +81,8 @@ export function isle(options) {
       const resolve = f => modules.get(f)?.source ?? (() => { try { return readFileSync(f, 'utf8'); } catch { return undefined; } })();
       const verdict = await check({ file: entry, source, mounts, resolve });
       if (!verdict.ok) throw new Error(`isle: the layout check did not pass\n${verdict.report ?? ''}`);
+      // A check that passes may still have warnings (a rule the tsrx compiler removes): shown, not a failure.
+      if (verdict.warnings) (logger ?? console).warn(`isle: the layout check passed with warnings\n${verdict.warnings}`);
     }
     const module = server
       ? await server.ssrLoadModule(entry)
@@ -92,6 +96,7 @@ export function isle(options) {
 
   return [transform, {
     name: 'isle',
+    configResolved(config) { logger = config.logger; },
     // Every isle chunk is a leaf, so the preload helper and its polyfill would only add bytes to the entry.
     config: (_, env) => { building = env.command === 'build'; return { build: { modulePreload: false } }; },
     configureServer(s) { server = s; },

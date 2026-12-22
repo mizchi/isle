@@ -20,6 +20,9 @@ const defaults = {
 };
 const pageCSS = '*{box-sizing:border-box;margin:0}';
 const rank = { verified: 0, unknown: 1, violated: 2 };
+// The findings of an imported component's own check that hold wherever it is placed: its CSS's mistakes and its
+// contracts' syntax.
+const ownMistake = /^(?:[WE]_CSS_|E_CONTRACT_SYNTAX$)/;
 
 /**
  * `css` is a stylesheet from outside the component (the page's); the component's own `<style>` is read from `source`.
@@ -29,7 +32,8 @@ const rank = { verified: 0, unknown: 1, violated: 2 };
  * @param {{ file: string, source: string, css?: string, mounts: { component: string, props?: object }[],
  *   viewport?: { min: number, max: number, height?: { min: number, max: number } },
  *   resolve?: (file: string) => string | undefined, store?: object }} input
- * @returns {Promise<{ ok: boolean, status: 'verified' | 'violated' | 'unknown', report: string,
+ * `warnings` is the report's warnings alone ('' where there are none), which a verdict that passes still has.
+ * @returns {Promise<{ ok: boolean, status: 'verified' | 'violated' | 'unknown', report: string, warnings: string,
  *   dependencies: { component: string, file: string, fingerprint: string }[] }>}
  */
 export async function checkWithVeriss({ file, source, css = '', mounts, viewport = { min: 320, max: 1280, height: { min: 480, max: 900 } }, resolve, store }) {
@@ -55,7 +59,21 @@ export async function checkWithVeriss({ file, source, css = '', mounts, viewport
       : result.status === 'verified' && !(result.unknowns?.length) ? 'verified' : 'unknown';
     status = worse(status, verdict);
   }
-  return { ok: status === 'verified', status, report: formatText(messages) || `${file}: no findings`, dependencies: [...dependencies.values()] };
+  // The components the verdict rests on, each checked on its own for its CSS mistakes (a rule the tsrx compiler removes
+  // does not change a summary, so the check above does not see it). Only those: the rest of a component's own check is
+  // about it as a page of its own (no main, no h1) or at widths its parent may not give it, which the check above judges
+  // where it is placed.
+  for (const d of dependencies.values()) {
+    const text = resolve?.(d.file);
+    if (typeof text !== 'string') continue;
+    let result;
+    try { result = analyzeTsrx(text, { ...defaults, file: d.file, target: 'isle', component: d.component, pageCSS, viewport, ...(store ? { store } : resolve ? { resolve } : {}) }); } catch { continue; }
+    const own = lint(result, { file: d.file, source: text }).filter(m => ownMistake.test(m.code) && ['warning', 'error'].includes(m.severity));
+    for (const m of own) if (!messages.some(x => x.file === m.file && x.line === m.line && x.code === m.code && x.message === m.message)) messages.push(m);
+    if (own.some(m => m.severity === 'error')) status = worse(status, 'violated');
+  }
+  const warnings = formatText(messages.filter(m => m.severity === 'warning'));
+  return { ok: status === 'verified', status, report: formatText(messages) || `${file}: no findings`, warnings, dependencies: [...dependencies.values()] };
 }
 
 /**
