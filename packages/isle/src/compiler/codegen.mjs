@@ -369,6 +369,16 @@ export function generateComponent(component, source, options, diagnostics, world
         continue;
       }
       if (name === 'data-veriss' && options.contracts !== 'keep') continue;
+      // A form's action names a server action: the form posts to it, with JavaScript or without (the server answers
+      // a post without it by a redirect back).
+      const actionBinding = name === 'action' && tag === 'form' && attr.value?.type === 'JSXExpressionContainer' && attr.value.expression.type === 'Identifier'
+        && !ctx.loops.has(attr.value.expression.name) ? env.get(attr.value.expression.name) : null;
+      if (actionBinding?.kind === 'action') {
+        const method = opening.attributes.find(a => a.type === 'JSXAttribute' && a.name.name === 'method');
+        if (method) fail(method, 'E_ISLE_ACTION_FORM', 'A form whose action is a server action posts to it; leave its `method` out.');
+        code += `$h+=${str(` method="post" action="${escapeHtml(options.actionUrl(actionBinding))}"`)};`;
+        continue;
+      }
       const isClass = name === 'class' && hash;
       if (name === 'class') hasClass = true;
       const value = attr.value;

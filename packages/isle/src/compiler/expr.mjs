@@ -46,6 +46,7 @@ function declaredIn(fn) {
  *   | { kind: 'const', name: string }
  *   | { kind: 'handler', id: number, name: string }
  *   | { kind: 'import', name: string }
+ *   | { kind: 'action', name: string, from: string, imported: string }
  *   | { kind: 'loop', name: string }
  *   | { kind: 'track' }} Binding
  *
@@ -112,6 +113,11 @@ export function compileExpr(node, source, env, context, diagnostics) {
         return edits.push({ start: id.start, end: id.end, text });
       }
       case 'import': out.imports.add(binding.name); return;
+      case 'action': {
+        if (context.mode !== 'handler') return fail(id, 'E_ISLE_ACTION_PLACE', `\`${id.name}\` is a server action: give it to a form's \`action\`, or call it in an event handler.`);
+        out.imports.add(binding.name);
+        return;
+      }
       case 'loop': {
         out.loops.add(binding.name);
         if (context.loop) edits.push({ start: id.start, end: id.end, text: context.loop(binding.name) });

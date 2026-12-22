@@ -12,7 +12,7 @@ import { diagnostic } from './diagnostics.mjs';
  *   deps: the file each .tsrx import, as written, resolves to
  * @typedef {import('./diagnostics.mjs').Diagnostic & { file: string }} FileDiagnostic
  * @typedef {{ read?: (file: string) => Promise<string>, contracts?: 'strip' | 'keep',
- *   cache?: Map<string, { key: string, module: CompiledModule }> }} GraphOptions
+ *   cache?: Map<string, { key: string, module: CompiledModule }>, actionId?: (file: string, name: string) => string }} GraphOptions
  */
 
 /**
@@ -67,7 +67,7 @@ export async function compileModules(entry, options = {}) {
     if (!ok) return void failed.add(file), false;
     const key = `${source}\0${JSON.stringify(summaries)}\0${options.contracts ?? 'strip'}`;
     const hit = options.cache?.get(file);
-    const result = hit?.key === key ? hit.module.result : compile(source, file, { contracts: options.contracts, modules: summaries });
+    const result = hit?.key === key ? hit.module.result : compile(source, file, { contracts: options.contracts, modules: summaries, actionId: options.actionId });
     if (result.diagnostics.length) {
       for (const d of result.diagnostics) diagnostics.push({ file, ...d });
       failed.add(file);

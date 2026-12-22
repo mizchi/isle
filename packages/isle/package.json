@@ -15,7 +15,12 @@
     "./check": "./src/check.mjs",
     "./jsx-runtime": {
       "types": "./src/jsx-runtime.d.mts"
-    }
+    },
+    "./server": {
+      "types": "./src/server.d.mts",
+      "default": "./src/server.mjs"
+    },
+    "./remote": "./src/runtime/remote.mjs"
   },
   "scripts": {
     "test": "node --test test/*.test.mjs",

@@ -1,0 +1,77 @@
+// isle/server: a server action decodes the submitted FormData by its schema, strictly, and runs only on a valid
+// input. What it answers is JSON for the browser's fetch, and a redirect back for a form posted without JavaScript.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { action, decode, handleAction } from '../src/server.mjs';
+
+const signup = action({
+  email: { type: 'string', minLength: 3, maxLength: 80, format: 'email' },
+  age: { type: 'number', min: 18, integer: true },
+  accepted: { type: 'boolean' },
+  code: { type: 'string', pattern: '[A-Z]{3}' },
+}, async input => ({ welcome: input.email }));
+
+const form = entries => { const f = new FormData(); for (const [k, v] of entries) f.append(k, v); return f; };
+const valid = [['email', 'a@b.example'], ['age', '21'], ['accepted', 'on'], ['code', 'ABC']];
+
+test('a valid form decodes to typed values: a number, a checkbox present as true', () => {
+  assert.deepEqual(decode(signup.schema, form(valid)), { ok: true, value: { email: 'a@b.example', age: 21, accepted: true, code: 'ABC' } });
+  // an unchecked checkbox is absent, and false
+  assert.deepEqual(decode(signup.schema, form(valid.filter(([k]) => k !== 'accepted'))).value.accepted, false);
+});
+
+test('each constraint, a missing, repeated or unknown field and a file are issues, by field and code', () => {
+  const issues = entries => decode(signup.schema, form(entries)).issues;
+  const with_ = (k, v) => valid.map(([a, b]) => [a, a === k ? v : b]);
+  assert.deepEqual(issues(with_('email', 'ab')), [{ field: 'email', code: 'minLength' }, { field: 'email', code: 'format' }]);
+  assert.deepEqual(issues(with_('email', `${'a'.repeat(80)}@b.example`)), [{ field: 'email', code: 'maxLength' }]);
+  assert.deepEqual(issues(with_('age', '17')), [{ field: 'age', code: 'min' }]);
+  assert.deepEqual(issues(with_('age', '18.5')), [{ field: 'age', code: 'integer' }]);
+  for (const bad of ['', ' 21', '0x15', 'Infinity', '-0', '1e400']) assert.deepEqual(issues(with_('age', bad)), [{ field: 'age', code: 'type' }], bad);
+  assert.deepEqual(issues(with_('code', 'ABCD')), [{ field: 'code', code: 'pattern' }]);
+  assert.deepEqual(issues(valid.filter(([k]) => k !== 'email')), [{ field: 'email', code: 'missing' }]);
+  assert.deepEqual(issues([...valid, ['email', 'c@d.example']]), [{ field: 'email', code: 'duplicate' }]);
+  assert.deepEqual(issues([...valid, ['admin', 'true']]), [{ field: 'admin', code: 'unknown' }]);
+  assert.deepEqual(issues(with_('code', new Blob(['ABC']))), [{ field: 'code', code: 'type' }]);
+});
+
+const post = (body, headers = {}) => new Request('http://site.example/__isle/action/x', { method: 'POST', body, headers: { origin: 'http://site.example', ...headers } });
+
+test('a valid post runs the action and answers its value as JSON; an invalid one answers 422 and does not run it', async () => {
+  let runs = 0;
+  const counted = action(signup.schema, async input => { runs++; return { welcome: input.email }; });
+  const ok = await handleAction(post(form(valid), { accept: 'application/json' }), counted);
+  assert.equal(ok.status, 200);
+  assert.deepEqual(await ok.json(), { ok: true, value: { welcome: 'a@b.example' } });
+  const bad = await handleAction(post(form([...valid.slice(1)]), { accept: 'application/json' }), counted);
+  assert.equal(bad.status, 422);
+  assert.deepEqual(await bad.json(), { ok: false, issues: [{ field: 'email', code: 'missing' }] });
+  assert.equal(runs, 1);
+});
+
+test('a form posted without JavaScript is redirected back to the page it came from, on its own origin only', async () => {
+  const back = await handleAction(post(form(valid), { referer: 'http://site.example/signup?x=1' }), signup);
+  assert.equal(back.status, 303);
+  assert.equal(back.headers.get('location'), '/signup?x=1');
+  const elsewhere = await handleAction(post(form(valid), { referer: 'http://evil.example/phish' }), signup);
+  assert.equal(elsewhere.headers.get('location'), '/');
+});
+
+test('a post from another origin, another method, an unknown action and a failing action are refused without detail', async () => {
+  const cross = await handleAction(post(form(valid), { origin: 'http://evil.example' }), signup);
+  assert.equal(cross.status, 403);
+  const site = await handleAction(new Request('http://site.example/__isle/action/x', { method: 'POST', body: form(valid), headers: { 'sec-fetch-site': 'cross-site' } }), signup);
+  assert.equal(site.status, 403);
+  assert.equal((await handleAction(new Request('http://site.example/__isle/action/x'), signup)).status, 405);
+  assert.equal((await handleAction(post(form(valid)), undefined)).status, 404);
+  const failing = action(signup.schema, async () => { throw new Error('db password is hunter2'); });
+  const broken = await handleAction(post(form(valid), { accept: 'application/json' }), failing);
+  assert.equal(broken.status, 500);
+  assert.deepEqual(await broken.json(), { ok: false, error: 'internal' });
+});
+
+test('a schema that is not one is refused when the action is declared', () => {
+  assert.throws(() => action({ email: { type: 'date' } }, async () => 0), /email/);
+  assert.throws(() => action({ email: { type: 'string', minLenght: 3 } }, async () => 0), /minLenght/);
+  assert.throws(() => action({ email: { type: 'string', pattern: '(' } }, async () => 0), /pattern/);
+});

@@ -3,14 +3,20 @@
 // mounts into `<!--isle:ssr-->` of index.html, inlines the scoped CSS, and adds the loader entry when a mount resumes.
 
 import { readFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { dirname, relative, resolve as resolvePath } from 'node:path';
+import { Readable } from 'node:stream';
 import { readFile } from 'node:fs/promises';
 import { runnerImport } from 'vite';
 import { compileModules, formatDiagnostics, resumableIn } from './compiler/graph.mjs';
 import { CAPTURE } from './runtime/loader.mjs';
+import { handleAction } from './server.mjs';
 
 const ENTRY = '/@isle/entry';
 const RESOLVED_ENTRY = '\0isle-entry';
 const LOADER = new URL('./runtime/loader.mjs', import.meta.url).pathname;
+const REMOTE = new URL('./runtime/remote.mjs', import.meta.url).pathname;
+const ACTION_PATH = '/__isle/action/';
 
 /**
  * @typedef {{ component: string, props?: Record<string, unknown> }} Mount
@@ -30,11 +36,15 @@ export function isle(options) {
   let building = false;
   /** @type {import('vite').Logger | undefined} */
   let logger;
+  let root = process.cwd();
+  // An action's id: a hash of its module's path from the root and its export, so the page does not show the server's
+  // files, and the same build answers the same id.
+  const actionId = (file, name) => createHash('sha256').update(`${relative(root, file)}#${name}`).digest('hex').slice(0, 16);
   const cache = new Map();
   // A module compiles with the modules it imports; `code` is the module's text as Vite has it.
   const graph = async (file, code) => {
     const read = f => (f === file && code !== undefined ? Promise.resolve(code) : readFile(f, 'utf8'));
-    const out = await compileModules(file, { read, contracts, cache });
+    const out = await compileModules(file, { read, contracts, cache, actionId });
     if (out.diagnostics.length) throw new Error(`isle: ${formatDiagnostics(out.diagnostics)}`);
     return out.modules;
   };
@@ -69,6 +79,26 @@ export function isle(options) {
     return resumed.map(r => ({ ...r, handlers: modules.get(r.file).result.handlers[r.name] }));
   };
   const eventsOf = modules => [...new Set(resumedOf(modules).flatMap(r => r.handlers.map(h => h.event).filter(Boolean)))];
+  // POST /__isle/action/<id>: the actions the entry's modules import, found by id, each run by isle/server.
+  const actions = load => async (req, res, next) => {
+    if (!req.url?.startsWith(ACTION_PATH)) return next();
+    try {
+      const id = decodeURIComponent(req.url.slice(ACTION_PATH.length).split('?')[0]);
+      const modules = await graph(entry);
+      let found;
+      for (const [file, m] of modules) for (const a of m.result.actions) if (a.id === id) found = { file: resolvePath(dirname(file), a.from), name: a.name };
+      const exported = found ? (await load(found.file))[found.name] : undefined;
+      const request = new Request(new URL(req.url, `http://${req.headers.host ?? 'localhost'}`), {
+        method: req.method, headers: Object.entries(req.headers).flatMap(([k, v]) => (Array.isArray(v) ? v.map(x => [k, x]) : v === undefined ? [] : [[k, v]])),
+        ...(req.method === 'GET' || req.method === 'HEAD' ? {} : { body: Readable.toWeb(req), duplex: 'half' }),
+      });
+      const response = await handleAction(request, exported);
+      res.statusCode = response.status;
+      response.headers.forEach((value, key) => res.setHeader(key, value));
+      res.end(Buffer.from(await response.arrayBuffer()));
+    } catch (error) { next(error); }
+  };
+
   const cssOf = modules => [...modules.values()].map(m => m.result.css).filter(Boolean).join('\n');
 
   const render = async () => {
@@ -96,12 +126,27 @@ export function isle(options) {
 
   return [transform, {
     name: 'isle',
-    configResolved(config) { logger = config.logger; },
+    configResolved(config) { logger = config.logger; root = config.root; },
     // Every isle chunk is a leaf, so the preload helper and its polyfill would only add bytes to the entry.
     config: (_, env) => { building = env.command === 'build'; return { build: { modulePreload: false } }; },
-    configureServer(s) { server = s; },
+    configureServer(s) {
+      server = s;
+      s.middlewares.use(actions(file => s.ssrLoadModule(file)));
+    },
+    // Preview serves the build, whose actions run here from their source (a server of your own runs them with
+    // isle/server's handleAction).
+    configurePreviewServer(s) {
+      s.middlewares.use(actions(async file => (await runnerImport(file, { configFile: false, logLevel: 'silent' })).module));
+    },
     resolveId(id) { return id === ENTRY ? RESOLVED_ENTRY : undefined; },
     async load(id) {
+      // A handler's import of an action: the stub that posts to it (the action's module is not read).
+      const [file, query = ''] = id.split('?');
+      const params = new URLSearchParams(query);
+      if (params.get('isle') === 'action') {
+        const names = (params.get('n') ?? '').split(',').filter(Boolean);
+        return `import{remote}from${JSON.stringify(REMOTE)};${names.map(n => `${n === 'default' ? 'export default ' : `export const ${n}=`}remote(${JSON.stringify(actionId(file, n))});`).join('')}`;
+      }
       if (id !== RESOLVED_ENTRY) return;
       const modules = await graph(entry);
       const resumed = resumedOf(modules);

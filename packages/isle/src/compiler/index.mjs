@@ -1,6 +1,7 @@
 // The isle target of TSRX: parse and analyze with @tsrx/core, then generate a server module that renders HTML and a
 // snapshot, and for each component a client module (the bindings) and one module per event handler.
 
+import { dirname, resolve as resolvePath } from 'node:path';
 import { transformSync } from 'oxc-transform';
 import { analyzeTsrx, parseModule } from '@tsrx/core';
 import { readModule } from './component.mjs';
@@ -12,6 +13,7 @@ import { diagnostic, parseDiagnostic } from './diagnostics.mjs';
  *   contracts?: 'strip' | 'keep',
  *   clientModuleId?: (component: string) => string,
  *   handlerModuleId?: (component: string, id: number) => string,
+ *   actionId?: (file: string, name: string) => string,
  *   modules?: Record<string, Record<string, ComponentSummary>>,
  * }} CompileOptions
  * modules: for each .tsrx import of the module, as written, what its exported components are (compileModules fills it)
@@ -27,6 +29,7 @@ import { diagnostic, parseDiagnostic } from './diagnostics.mjs';
  *   pure: Record<string, string>,
  *   components: Record<string, ComponentSummary>,
  *   imports: Record<string, { from: string, name: string }>,
+ *   actions: { from: string, name: string, id: string }[],
  *   explain: any[],
  *   ast: any,
  * }} CompileResult
@@ -51,7 +54,7 @@ export function compile(source, filename, options = {}) {
   const clientModuleId = options.clientModuleId ?? (name => `${filename}?isle=client&c=${name}`);
   const handlerModuleId = options.handlerModuleId ?? ((name, id) => `${filename}?isle=h&c=${name}&h=${id}`);
   const diagnostics = [];
-  const empty = { diagnostics, server: null, client: {}, handlers: {}, css: '', explain: [], ast: null, pure: {}, components: {}, imports: {} };
+  const empty = { diagnostics, server: null, client: {}, handlers: {}, css: '', explain: [], ast: null, pure: {}, components: {}, imports: {}, actions: [] };
   let ast;
   try {
     ast = parseModule(source, filename);
@@ -64,7 +67,11 @@ export function compile(source, filename, options = {}) {
   const imported = readImported(imports, options.modules ?? {}, source, diagnostics);
   const world = readWorld(components, imported, source, diagnostics);
   if (diagnostics.length) return { ...empty, ast };
-  const generated = components.map(component => ({ component, out: generateComponent(component, source, { contracts }, diagnostics, world) }));
+  // An action's id is the server's name for it (POST /__isle/action/<id>): by default its module's path and export.
+  const actionId = options.actionId ?? ((file, name) => `${file}#${name}`);
+  const actionOf = (from, name) => ({ from, name, id: actionId(resolvePath(dirname(filename), from), name) });
+  const actionUrl = binding => `/__isle/action/${encodeURIComponent(actionOf(binding.from, binding.imported).id)}`;
+  const generated = components.map(component => ({ component, out: generateComponent(component, source, { contracts, actionUrl }, diagnostics, world) }));
   if (diagnostics.length) return { ...empty, ast };
   const byName = new Map(generated.map(g => [g.component.name, g.out]));
 
@@ -90,7 +97,7 @@ export function compile(source, filename, options = {}) {
     const names = new Set(used);
     for (const name of embedded) for (const i of byName.get(name).imports) names.add(i);
     return strip([
-      ...userImports.filter(i => i.specifiers.some(s => names.has(s))).map(i => source.slice(i.node.start, i.node.end)),
+      ...userImports.filter(i => !i.server && i.specifiers.some(s => names.has(s))).map(i => source.slice(i.node.start, i.node.end)),
       ...[...foreign].map(([local, f]) => `import { ${f.name} as ${local} } from ${JSON.stringify(`${f.from}?isle=pure&c=${f.name}`)};`),
       code,
       ...[...embedded].map(name => byName.get(name).server.replace(/^export function /m, 'function ')),
@@ -111,13 +118,20 @@ export function compile(source, filename, options = {}) {
       const lines = [];
       if (h.derived.size) lines.push(`import {${[...h.derived].map(d => `$d_${d}`).join(',')}} from ${JSON.stringify(clientModuleId(component.name))};`);
       for (const call of h.calls) lines.push(`import $h${call} from ${JSON.stringify(handlerModuleId(component.name, call))};`);
-      for (const i of userImports) if (i.specifiers.some(s => h.imports.has(s))) lines.push(source.slice(i.node.start, i.node.end));
+      for (const i of userImports) {
+        if (!i.specifiers.some(s => h.imports.has(s))) continue;
+        // An action comes as the stub that posts to it: its module stays on the server.
+        if (!i.server) { lines.push(source.slice(i.node.start, i.node.end)); continue; }
+        const used = i.names.filter(n => h.imports.has(n.local));
+        lines.push(`import { ${used.map(n => (n.imported === n.local ? n.local : `${n.imported ?? 'default'} as ${n.local}`)).join(', ')} } from ${JSON.stringify(`${i.from}?isle=action&n=${used.map(n => n.imported ?? 'default').join(',')}`)};`);
+      }
       lines.push(`export default function($S,$P,$K,$C,...a){return ${h.code}(...a);}`);
       return { id: h.id, name: h.name, event: h.event, code: strip(lines.join('\n')) };
     });
   }
   return {
     diagnostics, server, client, handlers, ast, pure, components: summaries,
+    actions: [...new Map(userImports.filter(i => i.server).flatMap(i => i.names.map(n => actionOf(i.from, n.imported ?? 'default'))).map(a => [a.id, a])).values()],
     imports: Object.fromEntries([...imported].map(([local, f]) => [local, { from: f.from, name: f.name }])),
     css: generated.flatMap(g => g.out.styles).join('\n'),
     explain: generated.map(g => g.out.explain),

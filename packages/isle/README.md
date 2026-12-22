@@ -94,6 +94,30 @@ snapshot にあります。子が持ち主になると、子は親の state を�
 - `children` は親の compiler が描いた HTML だという印（`Symbol.for('isle.html')`）を持つ値だけを HTML として書く。
   mount の props で渡した文字列は text として escape する。`children="…"` の属性は診断。
 
+## server action と Form
+
+[ADR 0011](../../docs/adr/0011-server-actions.md)。action は `*.server.ts` に `isle/server` の `action(schema, run)` で書き、
+`.tsrx` からは form の `action` と handler でだけ使います。
+
+```tsx
+import { subscribe } from './newsletter.server.ts';
+const send = async (event: SubmitEvent) => {
+  const result = await subscribe(event.target as HTMLFormElement);
+  message.value = result.ok ? `Subscribed ${result.value.email}` : 'Check the form';
+};
+<form action={subscribe} onSubmit={send}>…</form>
+```
+
+- form は `method="post" action="/__isle/action/<id>"` になり、JavaScript がなくても POST して、server が元のページへ
+  303 で戻します。
+- handler の chunk は action の module ではなく stub（`isle/remote`）を import します。action の module は browser に
+  届きません。
+- server（`handleAction`、dev と preview では Vite plugin）は、他の origin からの POST を 403 にし、FormData を schema で
+  厳密に decode して検査してから `run` を呼びます。失敗は 422 と `{ field, code }` の一覧で、値やエラーの文面は返しません。
+- それ以外の場所で action の名前を使うと `E_ISLE_ACTION_PLACE`、`method` の併記は `E_ISLE_ACTION_FORM` です。
+
+`examples/newsletter` が例です（`e2e/actions.spec.mjs`）。
+
 ## 早い操作
 
 `index.html` の head に、loader が届く前の event を capture で溜める短い script を入れます。loader は自分の listener
@@ -189,7 +213,8 @@ key と HTML が変わらない行の DOM を残します。
 
 ## 未実装
 
-- `@pending`、server action、Form、loading の戦略。
+- `@pending`、loading の戦略。
+- server action の認可・非同期検証・schema から input の属性への投影、JavaScript のない form のエラー表示、pending の表示（ADR 0011 の「今回入れなかったもの」）。
 - isle 用の型の投影とエディターの支援。今は `@tsrx/react` の投影を借りる（上の「型検査」）。
 - handler は module の取得後に走るので、`event.preventDefault()` は効きません（`submit` だけ loader が止めます）。
 - region の中の binding は細かく更新せず、region（`@for` なら行）ごと描き直します。

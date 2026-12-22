@@ -20,6 +20,9 @@ import { diagnostic } from './diagnostics.mjs';
  *   names: { local: string, imported: string | null, node: any }[] }} UserImport imported is null for a default or namespace import
  */
 
+/** A module whose exports are server actions: `signup.server.ts`. */
+export const isServerModule = from => /\.server\.(?:ts|mts|js|mjs)$/.test(from);
+
 /** @returns {{ imports: UserImport[], components: Component[] }} */
 export function readModule(ast, source, diagnostics) {
   const fail = (node, code, message) => { diagnostics.push(diagnostic(source, node, code, message)); };
@@ -40,8 +43,14 @@ export function readModule(ast, source, diagnostics) {
         }
         continue;
       }
-      for (const s of specifiers) moduleEnv.set(s.local.name, { kind: 'import', name: s.local.name });
-      imports.push({
+      // A name from a *.server module is a server action: it never runs in the browser (see codegen and expr).
+      const server = isServerModule(statement.source.value);
+      for (const s of specifiers) {
+        if (!server) { moduleEnv.set(s.local.name, { kind: 'import', name: s.local.name }); continue; }
+        if (s.type === 'ImportNamespaceSpecifier') { fail(s, 'E_ISLE_ACTION_IMPORT', `Import actions from \`${statement.source.value}\` by name.`); continue; }
+        moduleEnv.set(s.local.name, { kind: 'action', name: s.local.name, from: statement.source.value, imported: s.type === 'ImportSpecifier' ? (s.imported.name ?? s.imported.value) : 'default' });
+      }
+      imports.push({ server,
         node: statement, from: statement.source.value, specifiers: specifiers.map(s => s.local.name),
         names: specifiers.map(s => ({ local: s.local.name, imported: s.type === 'ImportSpecifier' ? (s.imported.name ?? s.imported.value) : null, node: s })),
       });

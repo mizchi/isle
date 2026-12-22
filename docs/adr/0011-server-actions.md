@@ -1,0 +1,83 @@
+# ADR 0011: server action を `*.server.ts` に書き、form と handler から呼ぶ
+
+状態: Accepted（2026-12-23）。最初の段階を `packages/isle` に実装した。
+
+## 背景
+
+ADR 0010 は、server action と schema / Form を核の後に一つずつ足すとした。旧実装の設計（`docs/forms.md`、
+`docs/schema-contracts.md`、`docs/security-boundaries.md`）は、専用の DSL で schema、view、policy、非同期検証まで
+持つ。TSRX の target では module 直下に書けるのは import、型、component だけなので、同じ DSL は持ち込めない。
+
+## 判断
+
+### 1. action は `*.server.ts` の export
+
+```ts
+// newsletter.server.ts
+import { action } from 'isle/server';
+export const subscribe = action({
+  email: { type: 'string', minLength: 3, maxLength: 120, format: 'email' },
+  weekly: { type: 'boolean' },
+}, async ({ email, weekly }, { request }) => ({ email, weekly }));
+```
+
+- file 名が `.server.ts`（`.mts`、`.js`、`.mjs`）で終わる module の export を action とする。compiler はその module を
+  読まず、名前だけで決める。
+- schema は field ごとの `string` / `number` / `boolean` と、HTML の制約に対応する規則（minLength、maxLength、pattern、
+  format: 'email'、min、max、integer）。旧実装の Schema IR の共通部分で、sameAs、equals、optional、配列、object は
+  まだ持たない。未知の規則、正規表現でない pattern は `action()` の呼び出しで throw する。
+
+### 2. `.tsrx` では form の `action` と handler からだけ使う
+
+```tsx
+import { subscribe } from './newsletter.server.ts';
+const send = async (event: SubmitEvent) => {
+  const result = await subscribe(event.target as HTMLFormElement);
+  message.value = result.ok ? 'Subscribed' : 'Check the form';
+};
+<form action={subscribe} onSubmit={send}>…</form>
+```
+
+- `<form action={subscribe}>` は `method="post" action="/__isle/action/<id>"` になる。JavaScript がなくても form は
+  action に POST し、server は送ってきたページへ 303 で戻す。`method` を併記すると `E_ISLE_ACTION_FORM`。
+- handler の中では呼び出せる。handler の chunk は action の module ではなく、`./newsletter.server.ts?isle=action&n=subscribe`
+  を import し、Vite plugin はそこに `isle/remote` の stub（`fetch` で POST するだけ）を返す。action の module は
+  browser に届かない（e2e で、読み込んだ script に module の文字列がないことを確かめる）。
+- それ以外の場所（テンプレートの式、属性、setup の値）は `E_ISLE_ACTION_PLACE`。namespace import は
+  `E_ISLE_ACTION_IMPORT`。
+- id は module の root からの path と export 名の hash（16 桁）。ページに server の file の配置を出さない。
+
+### 3. server は decode と検査を自分で行う
+
+`isle/server` の `handleAction(request, action)` は Web 標準の Request から Response を作る。Vite plugin は dev と
+preview でこれを `POST /__isle/action/<id>` に繋ぐ。他の server は同じ関数を自分で呼ぶ。
+
+- 他の origin からの POST（`Origin` が違う、または `Sec-Fetch-Site: cross-site`）は 403。form は他のサイトからも
+  POST できるため。
+- FormData を schema で厳密に decode する。各 field はちょうど一つ（checkbox は有無で true / false）、余分な名前、
+  file、重複、`Number()` が受け付ける空白・16 進・Infinity・-0 は issue。issue は `{ field, code }` だけで値を含めない。
+- browser の検証を信用しない。検査を通ったときだけ action を呼ぶ。失敗は 422（JSON では `{ ok: false, issues }`）。
+- action が throw したら 500 と `internal` だけを返し、エラーの文面は server の log にだけ出す。
+- `Accept: application/json` には `{ ok: true, value }` を、それ以外（JavaScript のない form）には同じ origin の
+  Referer への 303 を返す。
+
+## 今回入れなかったもの
+
+- 認可（policy、grant）と request の context の型。`run` は `{ request }` を受けるだけで、認可は action の中に書く。
+- 非同期検証、sameAs などの相関、optional と配列。
+- schema から input の属性（required、minlength など）を作る投影。今は手で書く。
+- JavaScript のない form の検証エラーを HTML で返すこと。今は text の 422。
+- pending の表示。handler の途中の track の書き込みは、handler が終わるまで DOM に出ない。
+- handler が FormData を読むのは module の取得後。event のときの値を捕まえることはしていない（旧実装はしていた）。
+- production の server 用の action の一覧（manifest）。preview は source から action を読む。
+
+## 検証
+
+- `test/server.test.mjs`: decode と各規則、422 で action を呼ばないこと、303 の戻り先が同じ origin だけのこと、他の
+  origin・他の method・未知の action・throw する action の扱い、schema の誤りの throw。
+- `test/actions.test.mjs`: form の展開、handler の stub の import（別名の import を含む）、browser の module が action
+  の module を import しないこと、各診断。
+- `e2e/actions.spec.mjs`（`examples/newsletter`）: handler からの呼び出しでページが再読み込みされずに結果が出ること、
+  script に action の module の文字列がないこと、browser の検証を外した入力を server が field と code で拒むこと、
+  JavaScript なしで POST と 303 が起きること。
+- `examples/newsletter` は veriss の build の gate で verified。
