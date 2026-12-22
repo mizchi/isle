@@ -62,7 +62,8 @@ Vite plugin は mount から辿れる resumable な component の chunk だけ�
 component が resumable か、browser で描き直せるか（pure）を知ってから import 元を compile します。server module は
 import 先の server module を import し、browser が描き直す静的な子は import 先の `?isle=pure&c=Name` から取ります。
 import 先の scope 付きの CSS は page の `<style data-isle>` に入ります。循環する import（`E_ISLE_IMPORT_CYCLE`）、
-無い名前（`E_ISLE_IMPORT_NAME`）、相対でない path（`E_ISLE_IMPORT_PATH`）は診断です。loader は root を component
+無い名前（`E_ISLE_IMPORT_NAME`）、相対でない path（`E_ISLE_IMPORT_PATH`）、読めない import 先（`E_ISLE_IMPORT_UNREADABLE`。
+読めない入口は `E_ISLE_MODULE_UNREADABLE`）は診断です。loader は root を component
 の名前で探すので、別の module の同じ名前の component が同じ page で再開するときは build が止まります。
 
 ## children

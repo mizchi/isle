@@ -30,10 +30,21 @@ export async function compileModules(entry, options = {}) {
   const failed = new Set();
   const stack = [];
 
-  const visit = async file => {
+  // importer: the import that reached file ({ file, source, node, from }), none for the entry. A module that cannot be
+  // read is a diagnostic at each import of it (it is not marked failed, so each importer is told), the entry's at its
+  // first line.
+  const visit = async (file, importer) => {
     if (modules.has(file)) return true;
     if (failed.has(file)) return false;
-    const source = await read(file);
+    let source;
+    try { source = await read(file); }
+    catch (error) {
+      const reason = String(error?.message ?? error);
+      diagnostics.push(importer
+        ? { file: importer.file, ...diagnostic(importer.source, importer.node, 'E_ISLE_IMPORT_UNREADABLE', `The module ${importer.from} cannot be read: ${reason}.`) }
+        : { file, ...diagnostic('', null, 'E_ISLE_MODULE_UNREADABLE', `The module cannot be read: ${reason}.`) });
+      return false;
+    }
     stack.push(file);
     let ok = true;
     /** @type {Record<string, Record<string, import('./index.mjs').ComponentSummary>>} */
@@ -48,7 +59,7 @@ export async function compileModules(entry, options = {}) {
         ok = false;
         continue;
       }
-      if (!(await visit(target))) { ok = false; continue; }
+      if (!(await visit(target, { file, source, node: i.node.source, from: i.from }))) { ok = false; continue; }
       deps.set(i.from, target);
       summaries[i.from] = modules.get(target).result.components;
     }

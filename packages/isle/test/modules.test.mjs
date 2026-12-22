@@ -39,6 +39,19 @@ test('an import cycle, a missing export and a non-relative .tsrx path are diagno
   assert.deepEqual(bare.diagnostics.map(d => d.code), ['E_ISLE_IMPORT_PATH']);
 });
 
+test('a module that cannot be read is a diagnostic at each import of it, and an entry that cannot be read is one of its own', async () => {
+  const out = await compileModules('/m/A.tsrx', memory({
+    '/m/A.tsrx': `import { B } from './B.tsrx';\nimport { Gone } from './Gone.tsrx';\nexport function A() { return <p><B /><Gone /></p>; }`,
+    '/m/B.tsrx': `import { Gone } from './Gone.tsrx';\nexport function B() { return <p><Gone /></p>; }`,
+  }));
+  assert.deepEqual(out.diagnostics.map(d => [d.file, d.code, d.line]), [['/m/B.tsrx', 'E_ISLE_IMPORT_UNREADABLE', 1], ['/m/A.tsrx', 'E_ISLE_IMPORT_UNREADABLE', 2]]);
+  assert.match(out.diagnostics[0].message, /\.\/Gone\.tsrx/);
+  assert.match(out.diagnostics[0].message, /no \/m\/Gone\.tsrx/);
+  assert.deepEqual([...out.modules.keys()], []);
+  const entry = await compileModules('/m/None.tsrx', memory({}));
+  assert.deepEqual(entry.diagnostics.map(d => [d.file, d.code, d.line, d.column]), [['/m/None.tsrx', 'E_ISLE_MODULE_UNREADABLE', 1, 0]]);
+});
+
 test('a client component imported keeps the rules of one in the same module', async () => {
   const out = await compileModules('/m/A.tsrx', memory({
     '/m/A.tsrx': `import { track } from 'isle';\nimport { C } from './C.tsrx';\nexport function A() @{\n let n = track(0);\n <p><C n={n.value} /></p>\n}`,
