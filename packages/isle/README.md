@@ -216,11 +216,13 @@ veriss が判定できるように、操作の行は inline に並べず grid �
 
 2026-12-23 に typescript 7.1.2、`@tsrx/typescript-plugin` 0.7.28、`@tsrx/content-mapper` 0.1.6、`@tsrx/react` 0.5.21、
 `@types/react` 19.2.7 で examples の `.tsrx` 14 file を検査しました。
-- Choice.tsrx 以外は通ります。
-- Choice.tsrx の `@try` / `@catch` だけが TS2769（`@catch` の関数の戻り値が `unknown` で、`ReactNode` に合わない）になります。
-  - 同じ file は typescript 6.0.3 では通ります。
-  - plugin 0.7.29、content-mapper 0.1.7、`@tsrx/react` 0.5.22 でも同じです。
-  - tsrx の TypeScript 7 の既知の穴の一覧（tsrx-org/tsrx#136）には載っていません。原因は切り分けていません。
+- 14 file すべてが通ります。typescript 6.0.3 でも同じです。
+- 最初は Choice.tsrx の `@try` / `@catch` が 7.1.2 でだけ TS2769 になりました。
+  - 原因は、isle の `JSX.Element` が `unknown` だったことです。借りている `@tsrx/react` の投影は、`@catch` が描くものを
+    `ReactNode` と照合します。JSX の型を React のものにすると消えたので、tsrx の不具合ではありません。
+  - 6.0.3 で出なかったのは、6 系の経路が元の file に対応しない生成コードのエラーを報告しないためだと考えています（推測です）。
+  - `JSX.Element` を `any` にして直しました。isle の compiler は markup を値として使うことを `E_ISLE_JSX_VALUE` で拒むので、
+    `any` にしても型検査で失うものはありません。
 - 型の誤り 3 つ（`string` への `number` の代入、handler での `number` の track への `string` の代入、未定義の名前）は、
   7.1.2 でも正しい行で検出されます。
 - 2026-12-20 の typescript 6.0.3 での確認では、当時の examples の 5 file が通り、同じ 3 つの誤りを含む file だけが exit 2 でした。

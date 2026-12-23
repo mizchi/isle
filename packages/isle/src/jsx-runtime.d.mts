@@ -19,7 +19,9 @@ interface Attributes {
 }
 
 export namespace JSX {
-  type Element = unknown;
+  // (any, not unknown: the @tsrx/react projection checks what @catch renders against ReactNode. Markup is never a
+  // value here; the compiler refuses one, E_ISLE_JSX_VALUE.)
+  type Element = any;
   interface ElementChildrenAttribute { children: {} }
   interface IntrinsicElements { [tag: string]: Attributes }
 }
