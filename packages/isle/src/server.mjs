@@ -26,6 +26,23 @@ export function action(schema, run) {
 
 export const isAction = value => Boolean(value?.[ACTION]);
 
+// (Symbol.for: the action may come from another instance of this module, as in dev, where Vite loads it on its own.)
+const DENIED = Symbol.for('isle.denied'), INVALID = Symbol.for('isle.invalid');
+const DENY = { unauthenticated: { status: 401, title: 'Sign in to do this' }, forbidden: { status: 403, title: 'Not allowed' } };
+
+/** What an action returns to refuse the request: 401 to one not signed in, 403 (the default) to one not allowed. */
+export function deny(reason = 'forbidden') {
+  if (!Object.hasOwn(DENY, reason)) throw new TypeError("isle: deny() takes 'unauthenticated' or 'forbidden'");
+  return Object.freeze({ [DENIED]: reason });
+}
+
+/** What an action returns to refuse an input it checked itself: the same 422 as the schema's issues. */
+export function invalid(issues) {
+  const ok = Array.isArray(issues) && issues.length > 0 && issues.every(i => typeof i?.field === 'string' && typeof i.code === 'string' && (i.message === undefined || typeof i.message === 'string'));
+  if (!ok) throw new TypeError('isle: invalid() takes a non-empty list of { field, code, message? } with string values');
+  return Object.freeze({ [INVALID]: issues.map(({ field, code, message }) => (message === undefined ? { field, code } : { field, code, message })) });
+}
+
 // A schema is checked when the action is declared, so a mistake in it is not a request's. (One already checked, as
 // another action's schema, is taken as it is.) A pattern's RegExp is kept beside its rule.
 const checked = new WeakSet(), patterns = new WeakMap();
@@ -113,9 +130,10 @@ function holds(code, rule, v) {
  * - An action that throws answers `internal`, never the error's text.
  * @param {Request} request
  * @param {ReturnType<typeof action> | undefined} found
+ * @param {object | ((request: Request) => object | Promise<object>)} [context] what the action gets beside the request
  * @returns {Promise<Response>}
  */
-export async function handleAction(request, found) {
+export async function handleAction(request, found, context = {}) {
   const json = (status, body) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
   if (request.method !== 'POST') return new Response(null, { status: 405, headers: { allow: 'POST' } });
   const origin = new URL(request.url).origin, from = request.headers.get('origin');
@@ -124,18 +142,27 @@ export async function handleAction(request, found) {
   const accept = request.headers.get('accept') ?? '', wantsJson = accept.includes('application/json');
   let form;
   try { form = await request.formData(); } catch { return wantsJson ? json(400, { ok: false, error: 'body' }) : new Response(null, { status: 400 }); }
+  const html = (status, title, lines) => new Response(page(title, lines, backTo(request)), { status, headers: { 'content-type': 'text/html; charset=utf-8' } });
+  const refuse = (issues, sentences) => {
+    if (wantsJson) return json(422, { ok: false, issues });
+    if (accept.includes('text/html')) return html(422, 'Check the form', issues.map((i, n) => `${i.field}: ${sentences[n]}`));
+    return new Response(issues.map(i => `${i.field}: ${i.code}`).join('\n'), { status: 422, headers: { 'content-type': 'text/plain; charset=utf-8' } });
+  };
   const input = decode(found.schema, form);
-  if (!input.ok) {
-    if (wantsJson) return json(422, input);
-    if (accept.includes('text/html')) {
-      return new Response(issuesPage(input.issues.map(i => `${i.field}: ${sentence(i, found.schema[i.field])}`), backTo(request)), { status: 422, headers: { 'content-type': 'text/html; charset=utf-8' } });
-    }
-    return new Response(input.issues.map(i => `${i.field}: ${i.code}`).join('\n'), { status: 422, headers: { 'content-type': 'text/plain; charset=utf-8' } });
-  }
+  if (!input.ok) return refuse(input.issues, input.issues.map(i => sentence(i, found.schema[i.field])));
   let value;
-  try { value = await found.run(input.value, { request }); } catch (error) {
+  try {
+    const made = typeof context === 'function' ? await context(request) : context;
+    value = await found.run(input.value, { ...made, request });
+  } catch (error) {
     console.error(error);
     return wantsJson ? json(500, { ok: false, error: 'internal' }) : new Response(null, { status: 500 });
+  }
+  if (value?.[INVALID]) return refuse(value[INVALID], value[INVALID].map(i => i.message ?? i.code));
+  if (value?.[DENIED]) {
+    const { status, title } = DENY[value[DENIED]];
+    if (wantsJson) return json(status, { ok: false, error: value[DENIED] });
+    return accept.includes('text/html') ? html(status, title, []) : new Response(null, { status });
   }
   if (wantsJson) return json(200, { ok: true, value: value ?? null });
   return new Response(null, { status: 303, headers: { location: backTo(request) } });
@@ -167,9 +194,9 @@ function sentence({ code }, rule) {
 
 const escapeHtml = text => text.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
-function issuesPage(lines, back) {
-  return `<!doctype html>\n<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Check the form</title></head>`
-    + `<body><main><h1>Check the form</h1><ul>${lines.map(line => `<li>${escapeHtml(line)}</li>`).join('')}</ul>`
+function page(title, lines, back) {
+  return `<!doctype html>\n<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>${title}</title></head>`
+    + `<body><main><h1>${title}</h1>${lines.length ? `<ul>${lines.map(line => `<li>${escapeHtml(line)}</li>`).join('')}</ul>` : ''}`
     + `<p><a href="${escapeHtml(back)}">Back to the form</a> (your browser's back button keeps what you typed)</p></main></body></html>`;
 }
 
@@ -180,14 +207,16 @@ export const ACTION_PATH = '/__isle/action/';
  * A request handler for the actions a build emitted, by id: it answers a post to `ACTION_PATH<id>`, and `undefined`
  * for any other path, so a server goes on to its other routes.
  * @param {Record<string, ReturnType<typeof action>>} actions
+ * @param {{ context?: (request: Request) => object | Promise<object> }} [options] context: what each action gets beside
+ *   the request (the user a session names, say), made per request
  * @returns {(request: Request) => Promise<Response | undefined>}
  */
-export function createActionHandler(actions) {
+export function createActionHandler(actions, options = {}) {
   return async request => {
     const { pathname } = new URL(request.url);
     if (!pathname.startsWith(ACTION_PATH)) return undefined;
     let id;
     try { id = decodeURIComponent(pathname.slice(ACTION_PATH.length)); } catch { return new Response(null, { status: 404 }); }
-    return handleAction(request, Object.hasOwn(actions, id) ? actions[id] : undefined);
+    return handleAction(request, Object.hasOwn(actions, id) ? actions[id] : undefined, options.context);
   };
 }

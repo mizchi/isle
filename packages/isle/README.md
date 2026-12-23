@@ -135,6 +135,22 @@ import { handle } from './dist-server/actions.mjs';
 const response = (await handle(request)) ?? serveStatic(request);
 ```
 
+認可と、action が自分で行う検査（登録済みかどうか、field 間の一致など）は `run` に書きます。`run` の第 2 引数には
+`request` と、server が request から作る context が入ります。
+
+```ts
+export const remove = action({ id: { type: 'string' } }, async ({ id }, { user }) => {
+  if (!user) return deny('unauthenticated');   // 401
+  if (!(await canEdit(user, id))) return deny(); // 403
+  if (await locked(id)) return invalid([{ field: 'id', code: 'locked', message: 'is locked' }]); // 422
+  return removeItem(id);
+});
+```
+
+context は production では `createActionHandler(actions, { context: request => ({ user: ... }) })`（`actions` は
+`dist-server/actions.mjs` から）で、dev と preview では Vite plugin の `actionContext` で作ります。型は
+`declare module 'isle/server' { interface ActionContext { user?: User } }` で宣言します。
+
 dev は action を source から、preview はこの module から読みます。`examples/newsletter` が例です（`e2e/actions.spec.mjs`、
 `test/actions-build.test.mjs`）。
 
@@ -240,7 +256,7 @@ script は 331 B でした（client module と handler は同じ）。
 ## 未実装
 
 - `@pending`、loading の戦略。
-- server action の認可・非同期検証、field の名前でなく label でエラーを出すこと（ADR 0011 の「今回入れなかったもの」）。
+- server action の policy の宣言、field の名前でなく label でエラーを出すこと（ADR 0011 の「今回入れなかったもの」）。
 - isle 用の型の投影とエディターの支援。今は `@tsrx/react` の投影を借りる（上の「型検査」）。
 - handler は module の取得後に走るので、`event.preventDefault()` は効きません（`submit` だけ loader が止めます）。
 - region の中の binding は細かく更新せず、region（`@for` なら行）ごと描き直します。

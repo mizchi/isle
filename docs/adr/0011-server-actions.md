@@ -74,6 +74,22 @@ submit の後に書き換えた値が送られる（e2e で再現した。handle
 `globalThis[Symbol.for('isle.forms')]` の WeakMap に置く。`isle/remote` は form を渡されたらそれを送る。loader が届く前の
 submit は、event を溜める inline script が同じ時点で値を取って event に付ける。
 
+### 2c. 認可と、action が自分で行う検査は `run` に書く
+
+（2026-12-23 に追加）isle は session を持たず、schema は input の属性のために静的に読める形を保つ。そのため認可と、
+非同期の検証や field 間の検証は宣言にせず、`run` の中のコードで書き、その結果を返す道具だけを用意する。
+
+- context: `run(input, { ...context, request })`。context は server の側が request から作る（`createActionHandler(actions,
+  { context })`、Vite plugin の `actionContext`）。`request` は context で上書きできない。context を作る関数が throw したら
+  500 の `internal` で、action は呼ばない。型は利用者が `interface ActionContext` を宣言のマージで広げる。
+- `deny(reason)`: `unauthenticated` は 401、`forbidden`（既定）は 403。JSON は `{ ok: false, error }`、JavaScript のない form
+  には見出しと戻るリンクだけの HTML のページ。成功の 303 とは区別する。
+- `invalid(issues)`: schema の issue と同じ 422 と `{ ok: false, issues }`。issue は `{ field, code, message? }` で、
+  JavaScript のない form のページでは `message` を（なければ `code` を）文にする。形が違えば `invalid()` が throw する。
+- `deny` と `invalid` の印は `Symbol.for`。dev では Vite が action の module と一緒に `isle/server` を別の instance で読み、
+  preview と production では build の bundle が自分の copy を持つので、plugin の `handleAction` と同じ symbol でないと
+  ただの値として 200 で返ってしまう（dev のテストで実際にそうなった）。
+
 ### 3. server は decode と検査を自分で行う
 
 `isle/server` の `handleAction(request, action)` は Web 標準の Request から Response を作る。Vite plugin は dev と
@@ -104,9 +120,9 @@ production 用に、`vite build` は client の出力（`dist`）の隣の `dist
 
 ## 今回入れなかったもの
 
-- 認可（policy、grant）と request の context の型。`run` は `{ request }` を受けるだけで、認可は action の中に書く。
-- 非同期検証、sameAs などの相関、optional と配列。
-- field 間の制約や、子 component の中の input の検査。form の中に直接書いた input だけを見る。
+- policy の宣言（action ごとの guard など）と isle 側の session。全 action で同じ前置きが増えたら考える。
+- schema の宣言としての相関（sameAs など）、optional と配列。相関は `run` の中で `invalid()` を返す。
+- 子 component の中の input の検査。form の中に直接書いた input だけを見る。
 - JavaScript のない form のエラーのページで、field の名前でなく label を出すこと、文面を変えること、英語以外の言語。
 
 ## 検証
@@ -121,6 +137,9 @@ production 用に、`vite build` は client の出力（`dist`）の隣の `dist
   ページに戻れること。
 - `e2e/actions.spec.mjs` の 2 件: handler の chunk の取得、または loader の取得を止めた間に入力を変えても、submit のときの
   値が送られること。
+- `test/server.test.mjs` の 3 件と `test/action-context.test.mjs`: context が `run` に届き request を上書きできないこと、
+  context の失敗が 500 になること、`deny` の 401 / 403 とページ、`invalid` の 422 とページ、dev と preview の両方で
+  plugin の `actionContext` が届くこと。`e2e/actions.spec.mjs` で、登録済みの email を action が `invalid` で拒むこと。
 - `test/action-fields.test.mjs`: 各 field の属性（region の中の input を含む、browser の描き直しでも同じ）、const で書いた
   field、各診断。`e2e/actions.spec.mjs` で、input に属性が出て `maxlength` を超えて入力できないこと。
 - `test/actions-build.test.mjs`: build が `dist-server/actions.mjs` を出し、その id が HTML の form と一致し、`handle` が

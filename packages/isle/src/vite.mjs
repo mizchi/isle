@@ -12,7 +12,7 @@ import { readFile } from 'node:fs/promises';
 import { build as viteBuild, runnerImport } from 'vite';
 import { compileModules, formatDiagnostics, resumableIn } from './compiler/graph.mjs';
 import { CAPTURE } from './runtime/loader.mjs';
-import { ACTION_PATH, handleAction } from './server.mjs';
+import { ACTION_PATH, createActionHandler, handleAction } from './server.mjs';
 
 const ENTRY = '/@isle/entry';
 const RESOLVED_ENTRY = '\0isle-entry';
@@ -27,13 +27,14 @@ const ACTIONS_ENTRY = '\0isle-actions';
  *   entry: string,
  *   mounts?: Mount[],
  *   contracts?: 'strip' | 'keep',
+ *   actionContext?: (request: Request) => object | Promise<object>,
  *   check?: (input: { file: string, source: string, mounts: Mount[], resolve: (file: string) => string | undefined }) => Promise<{ ok: boolean, report?: string, warnings?: string }>,
  * }} IsleOptions
  */
 
 /** @param {IsleOptions} options */
 export function isle(options) {
-  const { entry, mounts = [], contracts = 'strip', check } = options;
+  const { entry, mounts = [], contracts = 'strip', check, actionContext } = options;
   /** @type {import('vite').ViteDevServer | undefined} */
   let server;
   let building = false;
@@ -141,7 +142,7 @@ export function isle(options) {
       s.middlewares.use(middleware(async request => {
         const id = decodeURIComponent(new URL(request.url).pathname.slice(ACTION_PATH.length));
         const found = actionsOf(await graph(entry)).find(a => a.id === id);
-        return handleAction(request, found ? (await s.ssrLoadModule(found.file))[found.name] : undefined);
+        return handleAction(request, found ? (await s.ssrLoadModule(found.file))[found.name] : undefined, actionContext);
       }));
     },
     configurePreviewServer(s) {
@@ -149,7 +150,7 @@ export function isle(options) {
       let handle;
       s.middlewares.use(middleware(async request => {
         if (!existsSync(file)) return undefined;
-        handle ??= (await import(pathToFileURL(file).href)).handle;
+        handle ??= createActionHandler((await import(pathToFileURL(file).href)).actions, { context: actionContext });
         return handle(request);
       }));
     },

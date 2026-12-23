@@ -114,3 +114,13 @@ test('a form submitted before the loader arrives is sent with the values it had 
   release();
   await expect(page.locator('output')).toHaveText(/^Subscribed early@b\.example /);
 });
+
+test('the action refuses what only it can check, an email already subscribed, as it refuses a bad field', async ({ page }) => {
+  await page.goto(URL);
+  const email = page.getByLabel('Email');
+  await email.fill('twice@b.example');
+  await page.getByRole('button', { name: 'Subscribe' }).click();
+  await expect(page.locator('output')).toHaveText(/^Subscribed twice@b\.example /);
+  await page.getByRole('button', { name: 'Subscribe' }).click();
+  await expect(page.locator('output')).toHaveText('Check: email taken');
+});

@@ -2,7 +2,7 @@
 // input. What it answers is JSON for the browser's fetch, and a redirect back for a form posted without JavaScript.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { action, createActionHandler, decode, handleAction } from '../src/server.mjs';
+import { action, createActionHandler, decode, deny, handleAction, invalid } from '../src/server.mjs';
 
 const signup = action({
   email: { type: 'string', minLength: 3, maxLength: 80, format: 'email' },
@@ -119,4 +119,64 @@ test('a form posted without JavaScript and refused gets a page that says what to
   assert.deepEqual(await lines({ name: { type: 'string', maxLength: 2 }, n: { type: 'number', max: 5 } }, [['name', 'abc'], ['n', 'x']]), ['name: must be at most 2 characters', 'n: must be a number']);
   assert.deepEqual(await lines({ name: { type: 'string' }, n: { type: 'number', max: 5 } }, [['name', 'a'], ['name', 'b'], ['n', '6']]), ['name: was sent more than once', 'n: must be at most 5']);
   assert.deepEqual(await lines({ name: { type: 'string' } }, []), ['name: is required']);
+});
+
+test('the context the server makes from the request reaches the action beside the request, which it cannot replace', async () => {
+  let seen;
+  const whoami = action({ email: signup.schema.email }, async (input, context) => { seen = context; return context.user; });
+  const request = post(form([['email', 'a@b.example']]), { accept: 'application/json' });
+  assert.deepEqual(await (await handleAction(request, whoami, { user: 'ada', request: 'forged' })).json(), { ok: true, value: 'ada' });
+  assert.equal(seen.request, request);
+  const handle = createActionHandler({ id1: whoami }, { context: async r => ({ user: r.headers.get('x-user') }) });
+  const body = () => form([['email', 'a@b.example']]);
+  const via = await handle(new Request('http://site.example/__isle/action/id1', { method: 'POST', body: body(), headers: { accept: 'application/json', 'x-user': 'grace' } }));
+  assert.deepEqual(await via.json(), { ok: true, value: 'grace' });
+  // A context that fails is the server's error: 500, without its text, and the action does not run.
+  seen = undefined;
+  const broken = createActionHandler({ id1: whoami }, { context: async () => { throw new Error('session store down'); } });
+  const failed = await broken(new Request('http://site.example/__isle/action/id1', { method: 'POST', body: body(), headers: { accept: 'application/json' } }));
+  assert.equal(failed.status, 500);
+  assert.deepEqual(await failed.json(), { ok: false, error: 'internal' });
+  assert.equal(seen, undefined);
+});
+
+test('an action denies a request by returning deny(): 401 to one not signed in, 403 to one not allowed', async () => {
+  const remove = action({ email: signup.schema.email }, async (input, { user }) => (!user ? deny('unauthenticated') : user !== 'admin' ? deny() : 'removed'));
+  const send = async (user, accept) => handleAction(post(form([['email', 'a@b.example']]), { accept, referer: 'http://site.example/admin' }), remove, { user });
+  const anonymous = await send(undefined, 'application/json');
+  assert.equal(anonymous.status, 401);
+  assert.deepEqual(await anonymous.json(), { ok: false, error: 'unauthenticated' });
+  const other = await send('bob', 'application/json');
+  assert.equal(other.status, 403);
+  assert.deepEqual(await other.json(), { ok: false, error: 'forbidden' });
+  assert.deepEqual(await (await send('admin', 'application/json')).json(), { ok: true, value: 'removed' });
+  // A form posted without JavaScript gets a page, not the redirect a success gets.
+  const page = await send('bob', 'text/html');
+  assert.equal(page.status, 403);
+  const text = await page.text();
+  assert.match(text, /<h1>Not allowed<\/h1>/);
+  assert.match(text, /<a href="\/admin">/);
+  assert.match(await (await send(undefined, 'text/html')).text(), /<h1>Sign in to do this<\/h1>/);
+  assert.throws(() => deny('nope'), /deny\(\) takes 'unauthenticated' or 'forbidden'/);
+});
+
+test('an action refuses an input it checks itself by returning invalid(): the same 422 as the schema\'s issues', async () => {
+  let registered = ['taken@b.example'];
+  const join = action({ email: signup.schema.email, password: { type: 'string', minLength: 1 }, confirm: { type: 'string' } }, async input => {
+    const issues = [];
+    if (registered.includes(input.email)) issues.push({ field: 'email', code: 'taken', message: 'is already registered' });
+    if (input.password !== input.confirm) issues.push({ field: 'confirm', code: 'sameAs' });
+    if (issues.length) return invalid(issues);
+    registered.push(input.email);
+    return input.email;
+  });
+  const send = (entries, accept = 'application/json') => handleAction(post(form(entries), { accept }), join);
+  const bad = await send([['email', 'taken@b.example'], ['password', 'x'], ['confirm', 'y']]);
+  assert.equal(bad.status, 422);
+  assert.deepEqual(await bad.json(), { ok: false, issues: [{ field: 'email', code: 'taken', message: 'is already registered' }, { field: 'confirm', code: 'sameAs' }] });
+  // On the page a form without JavaScript gets, the message is the sentence; without one, the code.
+  const page = await (await send([['email', 'taken@b.example'], ['password', 'x'], ['confirm', 'y']], 'text/html')).text();
+  assert.deepEqual([...page.matchAll(/<li>(.*?)<\/li>/g)].map(m => m[1]), ['email: is already registered', 'confirm: sameAs']);
+  assert.deepEqual(await (await send([['email', 'new@b.example'], ['password', 'x'], ['confirm', 'x']])).json(), { ok: true, value: 'new@b.example' });
+  for (const wrong of [[], [{ field: 'email' }], [{ field: 'email', code: 'taken', message: 3 }], 'email']) assert.throws(() => invalid(wrong), /invalid\(\) takes/, JSON.stringify(wrong));
 });
