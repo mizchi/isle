@@ -5,6 +5,10 @@
 /** @typedef {[() => Promise<any>, (() => Promise<any>)[]]} ComponentChunks */
 
 const roots = new WeakMap();
+// What a submitted form held at its submit, by form, while its handler runs: isle/remote sends it (the handler runs
+// later, once its module arrives).
+const FORM = Symbol.for('isle.form');
+const forms = (globalThis[Symbol.for('isle.forms')] ??= new WeakMap());
 
 /**
  * @param {Record<string, ComponentChunks>} components
@@ -28,7 +32,7 @@ export function start(components, events) {
  * script runs after the document is parsed, so without it a click on server HTML before then would be lost.
  * @param {string[]} events
  */
-export const CAPTURE = events => `(()=>{const q=[],t=${JSON.stringify(events)},f=e=>{q.push(e);if(e.type==='submit'&&e.target.closest?.('[data-isle-on]'))e.preventDefault()};for(const x of t)document.addEventListener(x,f,true);globalThis.$isle={q,off:()=>{for(const x of t)document.removeEventListener(x,f,true)}}})()`;
+export const CAPTURE = events => `(()=>{const q=[],t=${JSON.stringify(events)},f=e=>{q.push(e);if(e.type==='submit'&&e.target.closest?.('[data-isle-on]')){e.preventDefault();e[Symbol.for('isle.form')]=new FormData(e.target,e.submitter)}};for(const x of t)document.addEventListener(x,f,true);globalThis.$isle={q,off:()=>{for(const x of t)document.removeEventListener(x,f,true)}}})()`;
 
 function dispatch(event, components) {
   let el = event.target instanceof Element ? event.target : event.target?.parentElement;
@@ -39,11 +43,13 @@ function dispatch(event, components) {
     // The handler runs after its module arrives, too late to cancel the default; a form is not submitted twice.
     if (event.type === 'submit') event.preventDefault();
     const captures = el.hasAttribute('data-isle-c') ? JSON.parse(el.getAttribute('data-isle-c'))[at] : [];
-    run(el.closest('[data-isle]'), +entries[at].slice(event.type.length + 1), captures, event, components);
+    const submitted = event.type === 'submit' && event.target instanceof HTMLFormElement
+      ? [event.target, event[FORM] ??= new FormData(event.target, event.submitter)] : null;
+    run(el.closest('[data-isle]'), +entries[at].slice(event.type.length + 1), captures, event, components, submitted);
   }
 }
 
-function run(root, handler, captures, event, components) {
+function run(root, handler, captures, event, components, submitted) {
   let state = roots.get(root);
   if (!state) {
     const [name, id] = root.getAttribute('data-isle').split(' ');
@@ -71,7 +77,11 @@ function run(root, handler, captures, event, components) {
         return true;
       },
     });
-    try { await h.default(s, state.p, state.k, captures, event); } finally { flush(); }
+    if (submitted) forms.set(...submitted);
+    try { await h.default(s, state.p, state.k, captures, event); } finally {
+      if (submitted && forms.get(submitted[0]) === submitted[1]) forms.delete(submitted[0]);
+      flush();
+    }
   }).catch(reportError);
 }
 

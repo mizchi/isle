@@ -85,3 +85,32 @@ test('without JavaScript, an input the server refuses gets a page that says what
   await expect(page.getByRole('button', { name: 'Subscribe' })).toBeVisible();
   await context.close();
 });
+
+test('a form is sent with the values it had when submitted, though the handler\'s module arrives after an edit', async ({ page }) => {
+  await page.goto(URL);
+  // The handler's module is fetched on the first submit; it is held until the input has been changed.
+  let release;
+  const held = new Promise(resolve => { release = resolve; });
+  await page.route('**/*.js', async route => { await held; await route.continue(); });
+  const email = page.getByLabel('Email');
+  await email.fill('first@b.example');
+  await page.getByRole('button', { name: 'Subscribe' }).click();
+  await email.fill('second@b.example');
+  release();
+  await expect(page.locator('output')).toHaveText(/^Subscribed first@b\.example /);
+});
+
+test('a form submitted before the loader arrives is sent with the values it had then', async ({ page }) => {
+  let release;
+  const held = new Promise(resolve => { release = resolve; });
+  await page.route('**/*.js', async route => { await held; await route.continue(); });
+  // The module scripts are held, so the page is used as soon as its HTML is there: the inline capture queues the submit.
+  await page.goto(URL, { waitUntil: 'commit' });
+  const email = page.getByLabel('Email');
+  await email.fill('early@b.example');
+  await page.getByRole('button', { name: 'Subscribe' }).click();
+  await email.fill('late@b.example');
+  expect(await page.evaluate(() => globalThis.$isle?.q.length)).toBe(1);
+  release();
+  await expect(page.locator('output')).toHaveText(/^Subscribed early@b\.example /);
+});

@@ -21,7 +21,9 @@ export function remote(id) {
 // A record goes as a form posts it: a checkbox's false is left out, as an unchecked box is.
 function formOf(input) {
   if (input instanceof FormData) return input;
-  if (typeof HTMLFormElement !== 'undefined' && input instanceof HTMLFormElement) return new FormData(input);
+  // (Not the form as it is now: a handler runs once its module arrives, and the values may have been edited since the
+  // submit. The loader keeps what the form held then.)
+  if (typeof HTMLFormElement !== 'undefined' && input instanceof HTMLFormElement) return globalThis[Symbol.for('isle.forms')]?.get(input) ?? new FormData(input);
   const form = new FormData();
   for (const [name, value] of Object.entries(input ?? {})) {
     if (value === false || value == null) continue;

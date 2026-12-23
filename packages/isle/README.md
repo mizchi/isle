@@ -113,6 +113,8 @@ const send = async (event: SubmitEvent) => {
   ページは build のときに描いたものなので、元のページにエラーを差し込むことはしません。
 - handler の chunk は action の module ではなく stub（`isle/remote`）を import します。action の module は browser に
   届きません。
+- handler が action に form を渡すと、submit のときの値を送ります。handler は module が届いてから走るので、その間に
+  書き換えた値は送りません。
 - server（`handleAction`）は、他の origin からの POST を 403 にし、FormData を schema で
   厳密に decode して検査してから `run` を呼びます。失敗は 422 と `{ field, code }` の一覧で、値やエラーの文面は返しません。
 - form の中の input、textarea、select は、`name` の field から制約を属性として受けます（`maxLength` → `maxlength`、
@@ -229,6 +231,9 @@ track を読む `@if` / `@for` は region になり、server module と client m
 | 最初の操作までの JS の合計 | 6,168 B（gzip 約 3,120） | 約 3,580 B（gzip 約 1,850、capture script 込み） |
 | snapshot 1 つ | 111 B | 72 B |
 | mount 1 つの HTML（snapshot 込み） | 321 B（gzip 216） | 512 B（gzip 273） |
+
+2026-12-23 に同じ方法（Node の `zlib.gzipSync`）で測り直すと、新実装の読み込み時の JS は 3,372 B（gzip 1,640）、capture
+script は 331 B でした（client module と handler は同じ）。
 
 新実装の読み込み時の JS は loader 全体で（入れ子の root を飛ばす処理と、溜めた event を流す処理を含む）、旧実装は loader を分けて最初の操作で runtime を取りに行く形です。
 

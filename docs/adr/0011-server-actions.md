@@ -66,6 +66,14 @@ const send = async (event: SubmitEvent) => {
   object literal か top-level の const で、値は literal。読めない schema の form は `E_ISLE_ACTION_SCHEMA`。`compile` を
   単独で呼んだとき（schema を渡さないとき）は属性を足さない。
 
+### 2b. form は submit のときの値で送る
+
+（2026-12-23 に追加）handler は module が届いてから走るので、`subscribe(event.target)` がその時点の form を読むと、
+submit の後に書き換えた値が送られる（e2e で再現した。handler の chunk の取得を止めている間に入力を変えると、変えた後の
+値が届いた）。loader は submit の event のときに `new FormData(form, submitter)` を取り、handler が走る間だけ form を key に
+`globalThis[Symbol.for('isle.forms')]` の WeakMap に置く。`isle/remote` は form を渡されたらそれを送る。loader が届く前の
+submit は、event を溜める inline script が同じ時点で値を取って event に付ける。
+
 ### 3. server は decode と検査を自分で行う
 
 `isle/server` の `handleAction(request, action)` は Web 標準の Request から Response を作る。Vite plugin は dev と
@@ -100,7 +108,6 @@ production 用に、`vite build` は client の出力（`dist`）の隣の `dist
 - 非同期検証、sameAs などの相関、optional と配列。
 - field 間の制約や、子 component の中の input の検査。form の中に直接書いた input だけを見る。
 - JavaScript のない form のエラーのページで、field の名前でなく label を出すこと、文面を変えること、英語以外の言語。
-- handler が FormData を読むのは module の取得後。event のときの値を捕まえることはしていない（旧実装はしていた）。
 
 ## 検証
 
@@ -112,6 +119,8 @@ production 用に、`vite build` は client の出力（`dist`）の隣の `dist
   script に action の module の文字列がないこと、browser の検証を外した入力を server が field と code で拒むこと、
   JavaScript なしで POST と 303 が起きること、JavaScript なしで server が拒んだ入力に直す内容のページが出て、リンクで元の
   ページに戻れること。
+- `e2e/actions.spec.mjs` の 2 件: handler の chunk の取得、または loader の取得を止めた間に入力を変えても、submit のときの
+  値が送られること。
 - `test/action-fields.test.mjs`: 各 field の属性（region の中の input を含む、browser の描き直しでも同じ）、const で書いた
   field、各診断。`e2e/actions.spec.mjs` で、input に属性が出て `maxlength` を超えて入力できないこと。
 - `test/actions-build.test.mjs`: build が `dist-server/actions.mjs` を出し、その id が HTML の form と一致し、`handle` が
