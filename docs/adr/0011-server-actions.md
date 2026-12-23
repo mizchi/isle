@@ -72,13 +72,18 @@ production 用に、`vite build` は client の出力（`dist`）の隣の `dist
 - action が throw したら 500 と `internal` だけを返し、エラーの文面は server の log にだけ出す。
 - `Accept: application/json` には `{ ok: true, value }` を、それ以外（JavaScript のない form）には同じ origin の
   Referer への 303 を返す。
+- JavaScript のない form（`Accept` に `text/html`）を検証で拒んだときは、422 で HTML のページを返す（2026-12-23 に
+  追加）。各 issue を「field: 直す内容」の文（`must be at least 3 characters` など、schema の値を入れる）で並べ、
+  同じ origin の Referer へのリンクを付ける。送られた値は出さず、field の名前（未知の field では送られた名前）は
+  escape する。isle のページは build のときに描くので、元のページにエラーを差し込む形にはしない。browser の戻る
+  操作は入力を残すので、リンクの横にそう書く。`Accept` に `text/html` がないもの（curl など）には従来どおり text。
 
 ## 今回入れなかったもの
 
 - 認可（policy、grant）と request の context の型。`run` は `{ request }` を受けるだけで、認可は action の中に書く。
 - 非同期検証、sameAs などの相関、optional と配列。
 - schema から input の属性（required、minlength など）を作る投影。今は手で書く。
-- JavaScript のない form の検証エラーを HTML で返すこと。今は text の 422。
+- JavaScript のない form のエラーのページで、field の名前でなく label を出すこと、文面を変えること、英語以外の言語。
 - handler が FormData を読むのは module の取得後。event のときの値を捕まえることはしていない（旧実装はしていた）。
 
 ## 検証
@@ -89,7 +94,8 @@ production 用に、`vite build` は client の出力（`dist`）の隣の `dist
   の module を import しないこと、各診断。
 - `e2e/actions.spec.mjs`（`examples/newsletter`）: handler からの呼び出しでページが再読み込みされずに結果が出ること、
   script に action の module の文字列がないこと、browser の検証を外した入力を server が field と code で拒むこと、
-  JavaScript なしで POST と 303 が起きること。
+  JavaScript なしで POST と 303 が起きること、JavaScript なしで server が拒んだ入力に直す内容のページが出て、リンクで元の
+  ページに戻れること。
 - `test/actions-build.test.mjs`: build が `dist-server/actions.mjs` を出し、その id が HTML の form と一致し、`handle` が
   POST に答え、action の code が `dist` のどの file にもないこと。
 - `examples/newsletter` は veriss の build の gate で verified。

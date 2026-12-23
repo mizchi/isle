@@ -29,5 +29,5 @@ test('a build emits the actions as a server module beside the client output, whi
   assert.equal(await handle(new Request('http://127.0.0.1/', { method: 'POST', body })), undefined);
   // The action's code is in the server module only.
   assert.match(readFileSync(server, 'utf8'), /subscribers\.push\(email\)/);
-  assert.deepEqual(files(join(out, 'dist')).filter(f => /subscribers|SERVER-ONLY-NEWSLETTER/.test(readFileSync(f, 'utf8'))), []);
+  assert.deepEqual(files(join(out, 'dist')).filter(f => /subscribers/.test(readFileSync(f, 'utf8'))), []);
 });

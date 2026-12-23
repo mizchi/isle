@@ -91,3 +91,32 @@ test('a handler built from the actions by id answers the posts to their path, an
   assert.equal((await handle(new Request('http://site.example/__isle/action/abc123'))).status, 405);
   assert.equal((await handle(post('/__isle/action/abc123', { headers: { origin: 'http://evil.example' } }))).status, 403);
 });
+
+test('a form posted without JavaScript and refused gets a page that says what to fix, and links back', async () => {
+  const html = { accept: 'text/html,application/xhtml+xml,*/*;q=0.8', referer: 'http://site.example/signup?x=1' };
+  const entries = [['email', 'ab'], ['age', '17.5'], ['code', 'abc'], ['<img src=x onerror=alert(1)>', '1']];
+  const page = await handleAction(post(form(entries), html), signup);
+  assert.equal(page.status, 422);
+  assert.equal(page.headers.get('content-type'), 'text/html; charset=utf-8');
+  const text = await page.text();
+  assert.match(text, /^<!doctype html>\n<html lang="en">/);
+  assert.deepEqual([...text.matchAll(/<li>(.*?)<\/li>/g)].map(m => m[1]), [
+    '&lt;img src=x onerror=alert(1)&gt;: is not a field of this form',
+    'email: must be at least 3 characters',
+    'email: must be an email address',
+    'age: must be at least 18',
+    'age: must be a whole number',
+    'code: does not match the format asked for',
+  ]);
+  assert.match(text, /<a href="\/signup\?x=1">/);
+  assert.doesNotMatch(text, /<img/);
+  // The values sent are not echoed.
+  assert.doesNotMatch(text, /\bab\b|17\.5|abc/);
+  // From another origin's page the link goes to the root.
+  assert.match(await (await handleAction(post(form(entries), { ...html, referer: 'http://evil.example/x"><script>' }), signup)).text(), /<a href="\/">/);
+  // Each remaining code reads as a sentence.
+  const lines = async (schema, entries) => [...(await (await handleAction(post(form(entries), html), action(schema, () => null))).text()).matchAll(/<li>(.*?)<\/li>/g)].map(m => m[1]);
+  assert.deepEqual(await lines({ name: { type: 'string', maxLength: 2 }, n: { type: 'number', max: 5 } }, [['name', 'abc'], ['n', 'x']]), ['name: must be at most 2 characters', 'n: must be a number']);
+  assert.deepEqual(await lines({ name: { type: 'string' }, n: { type: 'number', max: 5 } }, [['name', 'a'], ['name', 'b'], ['n', '6']]), ['name: was sent more than once', 'n: must be at most 5']);
+  assert.deepEqual(await lines({ name: { type: 'string' } }, []), ['name: is required']);
+});

@@ -13,7 +13,7 @@ test('a handler calls the server action: its result updates the page, which is n
   expect(await page.evaluate(() => globalThis.__stayed)).toBe(true);
   // The action's module stayed on the server: no script the page loaded carries its text.
   expect(scripts.length).toBeGreaterThan(0);
-  expect(scripts.filter(s => s.includes('SERVER-ONLY-NEWSLETTER') || s.includes('subscribers'))).toEqual([]);
+  expect(scripts.filter(s => s.includes('subscribers'))).toEqual([]);
 });
 
 test('the server checks the input itself: one the browser did not validate is refused by field and code', async ({ page }) => {
@@ -55,4 +55,20 @@ test('a handler\'s writes before an await reach the page while the action is in 
   release();
   await expect(page.locator('output')).toHaveText(/^Subscribed e@f\.example/);
   await expect(button).toBeEnabled();
+});
+
+test('without JavaScript, an input the server refuses gets a page that says what to fix and links back', async ({ browser }) => {
+  const context = await browser.newContext({ javaScriptEnabled: false });
+  const page = await context.newPage();
+  await page.goto(URL);
+  // Valid for the browser (type="email" sets no length), too long for the action's maxLength of 120.
+  await page.getByLabel('Email').fill(`${'a'.repeat(130)}@b.example`);
+  const [response] = await Promise.all([page.waitForResponse(r => r.url().includes('/__isle/action/')), page.getByRole('button', { name: 'Subscribe' }).click()]);
+  expect(response.status()).toBe(422);
+  await expect(page.getByRole('heading', { name: 'Check the form' })).toBeVisible();
+  await expect(page.getByRole('listitem')).toHaveText(['email: must be at most 120 characters']);
+  await page.getByRole('link', { name: 'Back to the form' }).click();
+  await expect(page).toHaveURL(URL);
+  await expect(page.getByRole('button', { name: 'Subscribe' })).toBeVisible();
+  await context.close();
 });

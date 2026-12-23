@@ -121,13 +121,16 @@ export async function handleAction(request, found) {
   const origin = new URL(request.url).origin, from = request.headers.get('origin');
   if ((from && from !== origin) || request.headers.get('sec-fetch-site') === 'cross-site') return new Response(null, { status: 403 });
   if (!isAction(found)) return new Response(null, { status: 404 });
-  const wantsJson = (request.headers.get('accept') ?? '').includes('application/json');
+  const accept = request.headers.get('accept') ?? '', wantsJson = accept.includes('application/json');
   let form;
   try { form = await request.formData(); } catch { return wantsJson ? json(400, { ok: false, error: 'body' }) : new Response(null, { status: 400 }); }
   const input = decode(found.schema, form);
   if (!input.ok) {
-    return wantsJson ? json(422, input)
-      : new Response(input.issues.map(i => `${i.field}: ${i.code}`).join('\n'), { status: 422, headers: { 'content-type': 'text/plain; charset=utf-8' } });
+    if (wantsJson) return json(422, input);
+    if (accept.includes('text/html')) {
+      return new Response(issuesPage(input.issues.map(i => `${i.field}: ${sentence(i, found.schema[i.field])}`), backTo(request)), { status: 422, headers: { 'content-type': 'text/html; charset=utf-8' } });
+    }
+    return new Response(input.issues.map(i => `${i.field}: ${i.code}`).join('\n'), { status: 422, headers: { 'content-type': 'text/plain; charset=utf-8' } });
   }
   let value;
   try { value = await found.run(input.value, { request }); } catch (error) {
@@ -135,10 +138,39 @@ export async function handleAction(request, found) {
     return wantsJson ? json(500, { ok: false, error: 'internal' }) : new Response(null, { status: 500 });
   }
   if (wantsJson) return json(200, { ok: true, value: value ?? null });
-  const referer = request.headers.get('referer');
-  let back = '/';
-  try { const url = new URL(referer ?? '', origin); if (url.origin === origin) back = url.pathname + url.search; } catch {}
-  return new Response(null, { status: 303, headers: { location: back } });
+  return new Response(null, { status: 303, headers: { location: backTo(request) } });
+}
+
+// The page the form was on, from its own origin only.
+function backTo(request) {
+  const origin = new URL(request.url).origin;
+  try { const url = new URL(request.headers.get('referer') ?? '', origin); if (url.origin === origin) return url.pathname + url.search; } catch {}
+  return '/';
+}
+
+function sentence({ code }, rule) {
+  switch (code) {
+    case 'unknown': return 'is not a field of this form';
+    case 'missing': return 'is required';
+    case 'duplicate': return 'was sent more than once';
+    case 'type': return rule.type === 'number' ? 'must be a number' : 'must be text';
+    case 'minLength': return `must be at least ${rule.minLength} characters`;
+    case 'maxLength': return `must be at most ${rule.maxLength} characters`;
+    case 'min': return `must be at least ${rule.min}`;
+    case 'max': return `must be at most ${rule.max}`;
+    case 'integer': return 'must be a whole number';
+    case 'pattern': return 'does not match the format asked for';
+    case 'format': return 'must be an email address';
+  }
+  return code;
+}
+
+const escapeHtml = text => text.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+
+function issuesPage(lines, back) {
+  return `<!doctype html>\n<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Check the form</title></head>`
+    + `<body><main><h1>Check the form</h1><ul>${lines.map(line => `<li>${escapeHtml(line)}</li>`).join('')}</ul>`
+    + `<p><a href="${escapeHtml(back)}">Back to the form</a> (your browser's back button keeps what you typed)</p></main></body></html>`;
 }
 
 /** The path a form's action and a handler's call post to, followed by the action's id. */

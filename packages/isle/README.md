@@ -109,7 +109,8 @@ const send = async (event: SubmitEvent) => {
 ```
 
 - form は `method="post" action="/__isle/action/<id>"` になり、JavaScript がなくても POST して、server が元のページへ
-  303 で戻します。
+  303 で戻します。検証で拒んだときは、何を直すかを並べた HTML のページ（422）を返し、元のページへのリンクを付けます。
+  ページは build のときに描いたものなので、元のページにエラーを差し込むことはしません。
 - handler の chunk は action の module ではなく stub（`isle/remote`）を import します。action の module は browser に
   届きません。
 - server（`handleAction`）は、他の origin からの POST を 403 にし、FormData を schema で
@@ -228,7 +229,7 @@ track を読む `@if` / `@for` は region になり、server module と client m
 ## 未実装
 
 - `@pending`、loading の戦略。
-- server action の認可・非同期検証・schema から input の属性への投影、JavaScript のない form のエラー表示（ADR 0011 の「今回入れなかったもの」）。
+- server action の認可・非同期検証・schema から input の属性への投影、field の名前でなく label でエラーを出すこと（ADR 0011 の「今回入れなかったもの」）。
 - isle 用の型の投影とエディターの支援。今は `@tsrx/react` の投影を借りる（上の「型検査」）。
 - handler は module の取得後に走るので、`event.preventDefault()` は効きません（`submit` だけ loader が止めます）。
 - region の中の binding は細かく更新せず、region（`@for` なら行）ごと描き直します。
