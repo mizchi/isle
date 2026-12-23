@@ -198,13 +198,14 @@ veriss が判定できるように、操作の行は inline に並べず grid �
 
 `isle check` は isle の compiler の診断だけを見ます。TypeScript の型は TSRX の `tsrx-tsc`（`@tsrx/typescript-plugin`）
 で検査できます。isle 用の投影はまだ無いので、同じ文法を TSX に投影する `@tsrx/react` を使い、JSX の型は
-`isle/jsx-runtime` から取ります。2026-12-20 に typescript 6.0.3、`@tsrx/typescript-plugin` 0.7.28、`@tsrx/react` 0.5.21、
-`@types/react` 19.2.7 で examples の 5 file が exit 0 になり、型の誤り 3 つ（`string` への `number` の代入、handler
-での `number` の track への `string` の代入、未定義の名前）を含む file だけが exit 2 になることを確かめました。
+`isle/jsx-runtime` から取ります。repo の TypeScript は 7.1.2 です。TypeScript 7 では `tsrx-tsc` が native の `tsc` を
+`--runExternalCode` で動かし、`.tsrx` は `@tsrx/content-mapper` で読むので、tsconfig の top level に `contentMappers` が
+要ります（TypeScript 5.9 と 6 はこの key を無視し、`plugins` の経路で読みます）。
 
 ```json
 {
   "tsrx": { "compiler": "@tsrx/react", "platform": "web" },
+  "contentMappers": [{ "package": "@tsrx/content-mapper", "extensions": [".tsrx"] }],
   "compilerOptions": {
     "strict": true, "noEmit": true, "module": "preserve", "moduleResolution": "bundler",
     "allowImportingTsExtensions": true, "jsx": "preserve", "jsxImportSource": "isle",
@@ -212,6 +213,17 @@ veriss が判定できるように、操作の行は inline に並べず grid �
   }
 }
 ```
+
+2026-12-23 に typescript 7.1.2、`@tsrx/typescript-plugin` 0.7.28、`@tsrx/content-mapper` 0.1.6、`@tsrx/react` 0.5.21、
+`@types/react` 19.2.7 で examples の `.tsrx` 14 file を検査しました。
+- Choice.tsrx 以外は通ります。
+- Choice.tsrx の `@try` / `@catch` だけが TS2769（`@catch` の関数の戻り値が `unknown` で、`ReactNode` に合わない）になります。
+  - 同じ file は typescript 6.0.3 では通ります。
+  - plugin 0.7.29、content-mapper 0.1.7、`@tsrx/react` 0.5.22 でも同じです。
+  - tsrx の TypeScript 7 の既知の穴の一覧（tsrx-org/tsrx#136）には載っていません。原因は切り分けていません。
+- 型の誤り 3 つ（`string` への `number` の代入、handler での `number` の track への `string` の代入、未定義の名前）は、
+  7.1.2 でも正しい行で検出されます。
+- 2026-12-20 の typescript 6.0.3 での確認では、当時の examples の 5 file が通り、同じ 3 つの誤りを含む file だけが exit 2 でした。
 
 `@tsrx/solid` の投影は `@for` の index を `Accessor<number>` にするので、`index i` を数として使う isle の file が通りません。
 `@solidjs/compiler` の `projectTsrxForTypecheck` は native binding の experimental な API で、Solid の意味で投影します。
