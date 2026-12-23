@@ -13,6 +13,6 @@ export function Toggle({ label, children }: { label: string, children?: unknown 
       <p class="hint">{hint}</p>
       {children}
     </div>
-    <style>.controls { display: grid; gap: 8px; }</style>
+    <style>.controls { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }</style>
   </div>
 }

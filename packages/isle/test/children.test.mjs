@@ -52,9 +52,10 @@ test('veriss checks Page through the summaries of Frame and Toggle, which it rea
   assert.deepEqual([...reasons(frame)], ['U_LAYOUT_SLOT_SIZE'], frame.report);
   const toggle = await verdictOf('Toggle.tsrx', 'Toggle');
   assert.deepEqual([...reasons(toggle)], ['U_LAYOUT_SLOT_SIZE'], toggle.report);
-  // Page uses their summaries: no child is left unread, and the verdict names the summaries it depends on.
+  // Page uses their summaries and gives them what they need: the children it passes fit, and Toggle's grid column
+  // does not depend on them. The verdict names the summaries it depends on.
   const page = await verdictOf('Page.tsrx', 'Page');
-  assert.notEqual(page.status, 'verified', page.report);
+  assert.equal(page.status, 'verified', page.report);
   assert.ok(!reasons(page).has('U_TSRX_CHILD_COMPONENT'), page.report);
   assert.deepEqual(page.dependencies.map(d => `${d.file}#${d.component}`).sort(), ['Frame.tsrx#Frame', 'Toggle.tsrx#Toggle']);
   assert.ok(page.dependencies.every(d => /^[0-9a-f]{16,}$/.test(d.fingerprint)), JSON.stringify(page.dependencies));
