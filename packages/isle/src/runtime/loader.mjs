@@ -2,7 +2,8 @@
 // component's client module and the handler's module together, reads the snapshot the server wrote, runs the
 // handler, and recomputes only the bindings that read a track the handler touched. The setup never runs here.
 // An async component (data-isle-a) is the exception: its client module is fetched when the loader starts, and each of
-// its @try blocks with @pending is rendered in the place of @pending.
+// its @try blocks with @pending is rendered in the place of @pending; when a handler changes a track a block reads,
+// @pending shows again while the block runs again.
 
 /** @typedef {[() => Promise<any>, (() => Promise<any>)[]]} ComponentChunks */
 
@@ -30,16 +31,26 @@ export function start(components, events) {
   for (const root of document.querySelectorAll('[data-isle-a]')) load(root, components);
 }
 
-// (Not on the root's queue: an event does not wait for the data, and the block reads no track an event writes.)
 async function load(root, components) {
   try {
     const state = stateOf(root);
     const mod = await components[state.name][0]();
-    await Promise.all(mod.a.map(async ([id, render]) => {
-      const [, html] = await render(state.s, state.p, state.k);
-      const start = mark(root, state, id);
-      replace(start, closing(start, `]${id}`), parse(html));
-    }));
+    for (const region of mod.a) rerender(root, state, region, false);
+  } catch (error) { reportError(error); }
+}
+
+// (Not on the root's queue: an event does not wait for the data.) Each run reads the state as it was when it began;
+// a run that a later one has replaced puts nothing in the page.
+async function rerender(root, state, [id, render, pending], waiting) {
+  const run = (state.runs.get(id) ?? 0) + 1;
+  state.runs.set(id, run);
+  const { p, k } = state, s = structuredClone(state.s);
+  if (waiting) { const start = mark(root, state, id); replace(start, closing(start, `]${id}`), parse(pending(s, p, k))); }
+  try {
+    const [, html] = await render(s, p, k);
+    if (state.runs.get(id) !== run) return;
+    const start = mark(root, state, id);
+    replace(start, closing(start, `]${id}`), parse(html));
   } catch (error) { reportError(error); }
 }
 
@@ -48,7 +59,7 @@ function stateOf(root) {
   if (!state) {
     const [name, id] = root.getAttribute('data-isle').split(' ');
     const [s, p, k] = JSON.parse(document.querySelector(`script[data-isle-s="${CSS.escape(id)}"]`).textContent);
-    state = { name, s, p, k, queue: Promise.resolve(), marks: new Map() };
+    state = { name, s, p, k, queue: Promise.resolve(), marks: new Map(), runs: new Map() };
     roots.set(root, state);
   }
   return state;
@@ -121,6 +132,10 @@ function update(root, state, mod, touched, old) {
     } else {
       rows(start, end, id, fn(old, p, k), fn(s, p, k));
     }
+  }
+  for (const region of mod.a ?? []) {
+    const deps = region[3];
+    if (deps.some(d => touched.has(d)) && deps.some(d => JSON.stringify(s[d]) !== JSON.stringify(old[d]))) rerender(root, state, region, true);
   }
 }
 

@@ -325,15 +325,16 @@ export function generateComponent(component, source, options, diagnostics, world
     };
   };
 
-  // A @try with @pending (ADR 0012): the page has @pending in its place; the browser runs the block once, when the
-  // loader starts, and puts what it renders there, or @catch where it throws. The block's declarations may await.
+  // A @try with @pending (ADR 0012): the page has @pending in its place; the browser runs the block when the loader
+  // starts, and puts what it renders there, or @catch where it throws. The block's declarations may await. When a
+  // handler changes a track it reads, the browser shows @pending again and runs the block again.
   const asyncRegions = [];
   let awaits = false;
   const emitAsync = (node, ctx) => {
     const none = { code: '', deps: new Set(), compiled: [] };
     awaits = true;
     if (!component.async) return fail(node.pending, 'E_ISLE_TRY_PENDING', `\`@pending\` shows while the block awaits: make \`${component.name}\` an async component.`), none;
-    if (!ctx.top) return fail(node, 'E_ISLE_TRY_PENDING_PLACE', 'A @try with @pending loads once, with the page: place it outside @if, @for, @switch and @try.'), none;
+    if (!ctx.top) return fail(node, 'E_ISLE_TRY_PENDING_PLACE', 'A @try with @pending loads with the page: place it outside @if, @for, @switch and @try.'), none;
     if (node.finalizer) return fail(node.finalizer, 'E_ISLE_TRY_FINALLY', '`@finally` is not supported yet.'), none;
     const handler = node.handler;
     if (handler?.resetParam) return fail(handler.resetParam, 'E_ISLE_TRY_RESET', 'A reset re-renders on demand, which isle does not do yet.'), none;
@@ -357,14 +358,13 @@ export function generateComponent(component, source, options, diagnostics, world
     if (handler?.param) for (const name of patternNames(handler.param)) caughtLoops.set(name, { kind: 'loop', name });
     const caught = handler ? emitNodes(handler.body.body, { ...inner, loops: caughtLoops }) : null;
     for (const out of [block, waiting, caught]) if (out) for (const d of out.deps) deps.add(d);
-    if (deps.size) return fail(node, 'E_ISLE_TRY_PENDING_READ', 'A @try with @pending renders once, when the page loads: it reads no track.'), none;
     if (inner.boundary.length) return fail(inner.boundary[0], 'E_ISLE_COMPONENT_REGION', 'A client component inside a @try with @pending is not supported yet; place it outside.'), none;
     for (const name of inner.calls) { ctx.calls.add(name); needInClient(name, node); }
     const id = markers++;
     const body = declarations.join('') + block.code;
     const param = handler?.param ? renamePattern(handler.param, source) : '$e';
-    asyncRegions.push({ id, fn: `async function $a${id}($S,$P,$K){let $h='',$b=0;${caught ? `try{${body}}catch(${param}){$h='';$b=1;${caught.code}}` : body}return [$b,$h];}` });
-    for (const c of [...compiled, ...block.compiled, ...(caught?.compiled ?? [])]) useInClient(c);
+    asyncRegions.push({ id, deps: [...deps], fn: `async function $a${id}($S,$P,$K){let $h='',$b=0;${caught ? `try{${body}}catch(${param}){$h='';$b=1;${caught.code}}` : body}return [$b,$h];}\nfunction $p${id}($S,$P,$K){let $h='';${waiting.code}return $h;}` });
+    for (const c of [...compiled, ...block.compiled, ...waiting.compiled, ...(caught?.compiled ?? [])]) useInClient(c);
     return { code: `$h+='<!--[${id}-->';${waiting.code}$h+='<!--]${id}-->';`, deps: new Set(), compiled: waiting.compiled };
   };
 
@@ -684,7 +684,7 @@ export function generateComponent(component, source, options, diagnostics, world
     `export const b=[${bindings.map(b => `[${str(b.deps)},${str(b.kind[0])},${b.id},${str(b.attr)},${b.kind === 'if' || b.kind === 'for' ? `$r${b.id}` : b.fn}]`).join(',')}];`,
     `export const w=[${handlers.map(h => str(touches(h.id))).join(',')}];`,
     ...asyncRegions.map(r => r.fn),
-    asyncRegions.length ? `export const a=[${asyncRegions.map(r => `[${r.id},$a${r.id}]`).join(',')}];` : '',
+    asyncRegions.length ? `export const a=[${asyncRegions.map(r => `[${r.id},$a${r.id},$p${r.id},${str(r.deps)}]`).join(',')}];` : '',
     [...derived.keys()].length ? `export {${[...derived.keys()].map(n => `$d_${n}`).join(',')}};` : '',
   ].filter(Boolean).join('\n') : null;
 
@@ -699,7 +699,7 @@ export function generateComponent(component, source, options, diagnostics, world
     ],
     states: states.map(s => s.name),
     handlers: handlers.map(h => ({ id: h.id, name: h.name, event: h.event, touches: touches(h.id).map(names) })),
-    bindings: bindings.map(b => ({ id: b.id, kind: b.kind, attr: b.attr, reads: b.deps.map(names) })),
+    bindings: [...bindings.map(b => ({ id: b.id, kind: b.kind, attr: b.attr, reads: b.deps.map(names) })), ...asyncRegions.map(r => ({ id: r.id, kind: 'pending', attr: null, reads: r.deps.map(names) }))],
     snapshot: resumable
       ? { states: states.map(s => s.name), props: clientRefs.wholeProps ? ['*'] : [...clientRefs.props], consts: [...clientRefs.consts] }
       : null,

@@ -28,3 +28,28 @@ test('a result that is not ok renders as the block says, and a block that throws
   await page.reload();
   await expect(page.locator('.feed .note')).toHaveText('Could not read the posts.');
 });
+
+test('choosing a topic shows @pending again and reads the posts of that topic; an earlier read that ends later is dropped', async ({ page }) => {
+  const held = [];
+  await page.goto(URL);
+  await expect(page.locator('.posts li')).toHaveCount(3);
+  const before = await page.locator('.more').boundingBox();
+  await page.route('**/__isle/action/**', route => { held.push(route); });
+  await page.getByRole('button', { name: 'CSS' }).click();
+  await expect(page.locator('.feed .note')).toHaveText('Loading posts…');
+  await expect(page.getByRole('button', { name: 'CSS' })).toHaveAttribute('aria-pressed', 'true');
+  expect(await page.locator('.more').boundingBox()).toEqual(before);
+  await page.getByRole('button', { name: 'JavaScript' }).click();
+  await expect.poll(() => held.length).toBe(2);
+  // The JavaScript read answers first; the CSS read, which it replaced, answers after it and changes nothing.
+  await held[1].continue();
+  await expect(page.locator('.posts li')).toHaveText(['Resuming on the first event', 'Server actions with a schema']);
+  await held[0].continue();
+  await page.waitForLoadState('networkidle');
+  await expect(page.locator('.posts li')).toHaveText(['Resuming on the first event', 'Server actions with a schema']);
+  expect(await page.locator('.more').boundingBox()).toEqual(before);
+  // Choosing the topic it shows already reads nothing.
+  await page.getByRole('button', { name: 'JavaScript' }).click();
+  await page.waitForTimeout(300);
+  expect(held.length).toBe(2);
+});

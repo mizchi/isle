@@ -63,13 +63,28 @@ option にする案がある。既定は loader の開始時。
 - client module は block を描く async 関数を `a` として export する。action はその stub（`?isle=action`）を import する。
   loader は開始時に `[data-isle-a]` の root ごとに client module を取り、各関数の結果で `@pending` を置き換える。throw
   したら、それまでに書いた HTML を捨てて `@catch` を描く。event の queue とは別に走るので、event はデータを待たない。
-- 初版では、この region は track を読まない（`E_ISLE_TRY_PENDING_READ`）、他の block の中に置かない
-  （`E_ISLE_TRY_PENDING_PLACE`）、client の子を含まない。await はこの block の宣言だけに書く（`E_ISLE_AWAIT`）。
+- この region は他の block の中に置かない（`E_ISLE_TRY_PENDING_PLACE`）、client の子を含まない。await はこの block の宣言だけに書く（`E_ISLE_AWAIT`）。
   `@pending` は async の component に書き（`E_ISLE_TRY_PENDING`）、async の component はこの `@try` を持つ
   （`E_ISLE_ASYNC`）。
 - veriss では、block（await した値は不明）、`@pending`、`@catch` がそれぞれ状態になる。後ろの要素に
   `data-veriss="noshift: …"` を書くと、block が `@pending` より高いところで反例付きの violated になり、高さを固定した
   枠に入れると verified になる（veriss PR #294 で確かめた）。
+
+## 追記: track を読む block（2026-12-24）
+
+初版は block が track を読むことを拒んでいた（`E_ISLE_TRY_PENDING_READ`）。検索語や絞り込みのように、操作で読み直す
+データが書けないので、読めるようにした。
+
+- block、`@pending`、`@catch` は track を読める。client module の `a` の各項目は、block を描く関数、`@pending` を描く関数、
+  読む track の番号を持つ。
+- handler が書いた track をその region が読み、値が変わっていたら、loader は `@pending` を描き直してから block を走らせ直す。
+  値が同じなら読み直さない。
+- 走らせ直しは、始めたときの state の複製を読む。後から始めた run があれば、前の run の結果はページに入れない（後から
+  始めた方が先に終わっても、前の方が後から上書きしない）。前の run の action は止めない。
+- 読み直しの間に `@pending` を出すのは、veriss が比べる状態（block と `@pending`）と同じにするため。前の結果を残したまま
+  読み直す書き方（React の transition に当たるもの）は入れていない。
+- feed の example で確かめた。話題のボタンで読み直し、`@pending` の間も後ろの段落が動かないこと、後から押した方の結果が
+  残ることを e2e で見る。前の run を捨てる判定を外すと、先に始めた方の結果で上書きされて e2e が落ちる。
 
 ## 入れないもの（初版）
 

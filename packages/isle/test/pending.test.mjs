@@ -77,13 +77,38 @@ test('await is for the block of a @try with @pending, in an async component', as
   // await outside such a block.
   assert.deepEqual(diagnose("export async function A() @{\n const x = await fetch('/');\n <div>@try { <p/> } @pending { <p/> }</div> }"), ['E_ISLE_AWAIT']);
   assert.deepEqual(diagnose('export async function A() @{\n <div>@try { const x = await fetch(\'/\'); <p>{x.status}</p> } @catch (e) { <p/> }</div> }'), ['E_ISLE_AWAIT']);
-  // The block runs once, when the page loads: it reads no track, and is not inside another block.
-  assert.deepEqual(diagnose(`import { track } from 'isle';
-export async function A() @{
-  let n = track(0);
-  <div><button onClick={() => n.value++}>+</button>@try { <p>{n.value}</p> } @pending { <p/> }</div>
-}`), ['E_ISLE_TRY_PENDING_READ']);
+  // It is not inside another block.
   assert.deepEqual(diagnose(`export async function A({ items }: { items: string[] }) @{
   <div>@for (const item of items; key item) { @try { <p>{item}</p> } @pending { <p/> } }</div>
 }`), ['E_ISLE_TRY_PENDING_PLACE']);
+});
+
+test('a block that reads a track exports what it reads, and @pending renders in the browser too', async () => {
+  const feed = `import { track } from 'isle';
+import { listPosts } from './posts.server.ts';
+export async function Feed() @{
+  let topic = track('all');
+  <section>
+    <button onClick={() => topic.value = 'css'}>CSS</button>
+    @try {
+      const result = await listPosts({ topic: topic.value });
+      <ul>@for (const post of result.value; key post.id) { <li>{post.title}</li> }</ul>
+    } @pending {
+      <p class="loading">Loading {topic.value}…</p>
+    }
+  </section>
+}`;
+  const { result } = await compiled(feed);
+  assert.deepEqual(result.diagnostics, []);
+  const { Feed } = await load(result.server.replace(/^import .*\.server\.ts['"];?$/m, ''));
+  assert.match(Feed({}, { id: 'f0' }), /<!--\[0--><p class="loading">Loading all…<\/p><!--\]0-->/);
+  globalThis.__stub = async input => ({ ok: true, value: [{ id: 1, title: `On ${input.topic}` }] });
+  const mod = await load(result.client.Feed.replace(/^import \{ listPosts \} from .*$/m, 'const listPosts = (...a) => globalThis.__stub(...a);'));
+  const [id, render, pending, deps] = mod.a[0];
+  assert.equal(id, 0);
+  // It reads the track topic (state 0): the browser renders it again when a handler changes that.
+  assert.deepEqual(deps, [0]);
+  assert.deepEqual(mod.w[0], [0]);
+  assert.equal(pending(['css'], {}, {}), '<p class="loading">Loading css…</p>');
+  assert.deepEqual(await render(['css'], {}, {}), [0, '<ul><li>On css</li></ul>']);
 });

@@ -52,7 +52,8 @@ component を `async function` にすると、`@try` の block の先頭の `con
 
 - ページには `@pending` が描かれます。block は server では走らず、browser で loader が始まったときに走り、描いたもの
   （throw したら `@catch`）で `@pending` を置き換えます。server action を await すると、その stub が POST します。
-- その `@try` は track を読まず、他の block の外に書きます。
+- その `@try` は他の block の外に書きます。block、`@pending`、`@catch` は track を読めます。handler がその track の値を変えると、
+  `@pending` に戻って block を走らせ直します。先に始めた読み込みが後から終わっても、新しい結果を上書きしません。
 - `@pending` と block で後ろの要素が動かないことは、その要素に `data-veriss="noshift: …"` を書くと veriss が検査します。
 
 ## component の入れ子
@@ -285,12 +286,13 @@ track を読む `@if` / `@for` は region になり、server module と client m
 script は 331 B でした（client module と handler は同じ）。
 同じ日に async の component の読み込み（ADR 0012）を足した後は 3,657 B（gzip 1,742）です。async の component を
 持たないページも、この 285 B（gzip 102 B）を読み込みます。
+2026-12-24 に track を読む block の読み直しを足した後は 3,996 B（gzip 1,857）です（さらに 339 B、gzip 115 B）。
 
 新実装の読み込み時の JS は loader 全体で（入れ子の root を飛ばす処理と、溜めた event を流す処理を含む）、旧実装は loader を分けて最初の操作で runtime を取りに行く形です。
 
 ## 未実装
 
-- `@pending` の block が track を読むこと（変わったら読み直す）、読み込みを始める時機の指定（`visible` など）。
+- 読み込みを始める時機の指定（`visible` など）。読み直しの間に前の結果を残す書き方（今は `@pending` に戻る）。
 - server action の policy の宣言、field の名前でなく label でエラーを出すこと（ADR 0011 の「今回入れなかったもの」）。
 - isle 用の型の投影とエディターの支援。今は `@tsrx/react` の投影を借りる（上の「型検査」）。
 - handler は module の取得後に走るので、`event.preventDefault()` は効きません（`submit` だけ loader が止めます）。
