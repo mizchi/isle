@@ -29,6 +29,17 @@ test('the server checks the input itself: one the browser did not validate is re
   await expect(page.getByRole('button', { name: 'Subscribe' })).toBeEnabled();
 });
 
+test('the inputs ask for what the action checks: its field\'s constraints are their attributes', async ({ page }) => {
+  await page.goto(URL);
+  const email = page.getByLabel('Email');
+  await expect(email).toHaveAttribute('required', '');
+  await expect(email).toHaveAttribute('minlength', '3');
+  await expect(email).toHaveAttribute('maxlength', '120');
+  // The browser keeps a longer value from being typed.
+  await email.pressSequentially(`${'a'.repeat(118)}@b.example`);
+  expect((await email.inputValue()).length).toBe(120);
+});
+
 test('without JavaScript the form posts to the action and the server sends the page back', async ({ browser }) => {
   const context = await browser.newContext({ javaScriptEnabled: false });
   const page = await context.newPage();
@@ -60,9 +71,11 @@ test('a handler\'s writes before an await reach the page while the action is in 
 test('without JavaScript, an input the server refuses gets a page that says what to fix and links back', async ({ browser }) => {
   const context = await browser.newContext({ javaScriptEnabled: false });
   const page = await context.newPage();
+  // The browser asks for what the server checks (the input takes the field's constraints), so the post is changed on
+  // its way, as a client that skips the browser's checks would send it: an email too long for maxLength 120.
+  await page.route('**/__isle/action/**', route => route.continue({ postData: new URLSearchParams({ email: `${'a'.repeat(130)}@b.example` }).toString() }));
   await page.goto(URL);
-  // Valid for the browser (type="email" sets no length), too long for the action's maxLength of 120.
-  await page.getByLabel('Email').fill(`${'a'.repeat(130)}@b.example`);
+  await page.getByLabel('Email').fill('k@l.example');
   const [response] = await Promise.all([page.waitForResponse(r => r.url().includes('/__isle/action/')), page.getByRole('button', { name: 'Subscribe' }).click()]);
   expect(response.status()).toBe(422);
   await expect(page.getByRole('heading', { name: 'Check the form' })).toBeVisible();

@@ -115,6 +115,12 @@ const send = async (event: SubmitEvent) => {
   届きません。
 - server（`handleAction`）は、他の origin からの POST を 403 にし、FormData を schema で
   厳密に decode して検査してから `run` を呼びます。失敗は 422 と `{ field, code }` の一覧で、値やエラーの文面は返しません。
+- form の中の input、textarea、select は、`name` の field から制約を属性として受けます（`maxLength` → `maxlength`、
+  `minLength` が 1 以上 → `required` と `minlength`、number → `type="number" required` と `min`、`max`、`step`、email →
+  `type="email"`、boolean → `type="checkbox"`）。browser が求める入力と server の検査が揃い、制約を二重に書きません。
+  schema にない `name` は `E_ISLE_ACTION_FIELD`、schema が付ける属性を自分で書くと `E_ISLE_ACTION_ATTRIBUTE` です。schema は
+  `.server.ts` を実行せずに読むので、`action({ … }, run)` の object literal（または top-level の const）に literal で書きます。
+  読めなければ `E_ISLE_ACTION_SCHEMA` です。
 - それ以外の場所で action の名前を使うと `E_ISLE_ACTION_PLACE`、`method` の併記は `E_ISLE_ACTION_FORM` です。
 
 `vite build` は、client の出力（`dist`）の隣の `dist-server/actions.mjs` に、ページが使う action だけを集めた server 用の
@@ -229,7 +235,7 @@ track を読む `@if` / `@for` は region になり、server module と client m
 ## 未実装
 
 - `@pending`、loading の戦略。
-- server action の認可・非同期検証・schema から input の属性への投影、field の名前でなく label でエラーを出すこと（ADR 0011 の「今回入れなかったもの」）。
+- server action の認可・非同期検証、field の名前でなく label でエラーを出すこと（ADR 0011 の「今回入れなかったもの」）。
 - isle 用の型の投影とエディターの支援。今は `@tsrx/react` の投影を借りる（上の「型検査」）。
 - handler は module の取得後に走るので、`event.preventDefault()` は効きません（`submit` だけ loader が止めます）。
 - region の中の binding は細かく更新せず、region（`@for` なら行）ごと描き直します。

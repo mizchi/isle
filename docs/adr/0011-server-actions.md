@@ -50,6 +50,22 @@ const send = async (event: SubmitEvent) => {
   次の microtask で DOM に出すので、action を待つ間に表示が変わる（2026-12-23 に追加。e2e で、応答を止めた間に
   表示と button の disabled が出ることを確かめる）。
 
+### 2a. form の input は schema から制約を受ける
+
+（2026-12-23 に追加）form の `action` が action のとき、その中の input、textarea、select は `name` の field から属性を受け
+る。browser の検証と server の検査を揃え、制約を一か所に書くため。
+
+- `minLength` が 1 以上なら `required` と `minlength`（空の値は `minlength` を満たすので `required` も要る）、`maxLength` は
+  `maxlength`、`pattern` は input の `pattern`。number は空なら server で `type` の issue になるので `required`、`type="number"`
+  に `min`、`max`、`step`（integer なら 1、それ以外は any。既定の 1 は小数を拒み、server より厳しくなる）。email は
+  `type="email"`、boolean は `type="checkbox"`。
+- schema にない `name` は `E_ISLE_ACTION_FIELD`（server が unknown で拒むため）。schema が付ける属性を自分で書くと
+  `E_ISLE_ACTION_ATTRIBUTE`、type が field と食い違うのも同じ。`name` が式の input、form の外の input、子 component の中の
+  input は見ない。
+- compiler は `.server.ts` を実行しないので、graph が import 先を parse して schema を静的に読む。schema と各 field は
+  object literal か top-level の const で、値は literal。読めない schema の form は `E_ISLE_ACTION_SCHEMA`。`compile` を
+  単独で呼んだとき（schema を渡さないとき）は属性を足さない。
+
 ### 3. server は decode と検査を自分で行う
 
 `isle/server` の `handleAction(request, action)` は Web 標準の Request から Response を作る。Vite plugin は dev と
@@ -82,7 +98,7 @@ production 用に、`vite build` は client の出力（`dist`）の隣の `dist
 
 - 認可（policy、grant）と request の context の型。`run` は `{ request }` を受けるだけで、認可は action の中に書く。
 - 非同期検証、sameAs などの相関、optional と配列。
-- schema から input の属性（required、minlength など）を作る投影。今は手で書く。
+- field 間の制約や、子 component の中の input の検査。form の中に直接書いた input だけを見る。
 - JavaScript のない form のエラーのページで、field の名前でなく label を出すこと、文面を変えること、英語以外の言語。
 - handler が FormData を読むのは module の取得後。event のときの値を捕まえることはしていない（旧実装はしていた）。
 
@@ -96,6 +112,8 @@ production 用に、`vite build` は client の出力（`dist`）の隣の `dist
   script に action の module の文字列がないこと、browser の検証を外した入力を server が field と code で拒むこと、
   JavaScript なしで POST と 303 が起きること、JavaScript なしで server が拒んだ入力に直す内容のページが出て、リンクで元の
   ページに戻れること。
+- `test/action-fields.test.mjs`: 各 field の属性（region の中の input を含む、browser の描き直しでも同じ）、const で書いた
+  field、各診断。`e2e/actions.spec.mjs` で、input に属性が出て `maxlength` を超えて入力できないこと。
 - `test/actions-build.test.mjs`: build が `dist-server/actions.mjs` を出し、その id が HTML の form と一致し、`handle` が
   POST に答え、action の code が `dist` のどの file にもないこと。
 - `examples/newsletter` は veriss の build の gate で verified。

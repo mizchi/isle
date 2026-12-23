@@ -6,6 +6,8 @@ import { basename, dirname, resolve } from 'node:path';
 import { parseModule } from '@tsrx/core';
 import { compile } from './index.mjs';
 import { diagnostic } from './diagnostics.mjs';
+import { readActionSchemas } from './action-schema.mjs';
+import { isServerModule } from './component.mjs';
 
 /**
  * @typedef {{ result: import('./index.mjs').CompileResult, source: string, deps: Map<string, string> }} CompiledModule
@@ -50,7 +52,17 @@ export async function compileModules(entry, options = {}) {
     /** @type {Record<string, Record<string, import('./index.mjs').ComponentSummary>>} */
     const summaries = {};
     const deps = new Map();
-    for (const i of tsrxImports(source, file)) {
+    const imports = localImports(source, file);
+    /** @type {Record<string, ReturnType<typeof readActionSchemas>>} */
+    const actions = {};
+    for (const i of imports.server) {
+      try { actions[i.from] = readActionSchemas(await read(resolve(dirname(file), i.from)), i.from); }
+      catch (error) {
+        diagnostics.push({ file, ...diagnostic(source, i.node.source, 'E_ISLE_IMPORT_UNREADABLE', `The module ${i.from} cannot be read: ${String(error?.message ?? error)}.`) });
+        ok = false;
+      }
+    }
+    for (const i of imports.tsrx) {
       if (!i.from.startsWith('./') && !i.from.startsWith('../')) continue;
       const target = resolve(dirname(file), i.from);
       if (stack.includes(target)) {
@@ -65,9 +77,9 @@ export async function compileModules(entry, options = {}) {
     }
     stack.pop();
     if (!ok) return void failed.add(file), false;
-    const key = `${source}\0${JSON.stringify(summaries)}\0${options.contracts ?? 'strip'}`;
+    const key = `${source}\0${JSON.stringify(summaries)}\0${JSON.stringify(actions)}\0${options.contracts ?? 'strip'}`;
     const hit = options.cache?.get(file);
-    const result = hit?.key === key ? hit.module.result : compile(source, file, { contracts: options.contracts, modules: summaries, actionId: options.actionId });
+    const result = hit?.key === key ? hit.module.result : compile(source, file, { contracts: options.contracts, modules: summaries, actions, actionId: options.actionId });
     if (result.diagnostics.length) {
       for (const d of result.diagnostics) diagnostics.push({ file, ...d });
       failed.add(file);
@@ -82,13 +94,15 @@ export async function compileModules(entry, options = {}) {
   return { modules, diagnostics };
 }
 
-/** The .tsrx imports of a module; a module that does not parse has none here, and compile reports why. */
-function tsrxImports(source, file) {
+/** The .tsrx and relative server imports of a module; a module that does not parse has none here, and compile reports why. */
+function localImports(source, file) {
   let ast;
-  try { ast = parseModule(source, file); } catch { return []; }
-  return ast.body
-    .filter(s => s.type === 'ImportDeclaration' && s.importKind !== 'type' && s.source.value.endsWith('.tsrx'))
-    .map(s => ({ from: s.source.value, node: s }));
+  try { ast = parseModule(source, file); } catch { return { tsrx: [], server: [] }; }
+  const all = ast.body.filter(s => s.type === 'ImportDeclaration' && s.importKind !== 'type').map(s => ({ from: s.source.value, node: s }));
+  return {
+    tsrx: all.filter(i => i.from.endsWith('.tsrx')),
+    server: all.filter(i => isServerModule(i.from) && (i.from.startsWith('./') || i.from.startsWith('../'))),
+  };
 }
 
 /**

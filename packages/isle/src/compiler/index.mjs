@@ -15,8 +15,11 @@ import { diagnostic, parseDiagnostic } from './diagnostics.mjs';
  *   handlerModuleId?: (component: string, id: number) => string,
  *   actionId?: (file: string, name: string) => string,
  *   modules?: Record<string, Record<string, ComponentSummary>>,
+ *   actions?: Record<string, Record<string, Record<string, Record<string, string | number | boolean>> | null>>,
  * }} CompileOptions
  * modules: for each .tsrx import of the module, as written, what its exported components are (compileModules fills it)
+ * actions: for each server import, as written, the schema of each export (null where it is not literal); without it,
+ *   a form's inputs are not checked against the action
  * @typedef {{ resumable: boolean, pure: boolean }} ComponentSummary
  * @typedef {{ from: string, name: string, resumable: boolean, pure: boolean }} ImportedComponent
  * @typedef {{ id: number, name: string | null, event: string | null, code: string }} HandlerModule
@@ -71,7 +74,8 @@ export function compile(source, filename, options = {}) {
   const actionId = options.actionId ?? ((file, name) => `${file}#${name}`);
   const actionOf = (from, name) => ({ from, name, id: actionId(resolvePath(dirname(filename), from), name) });
   const actionUrl = binding => `/__isle/action/${encodeURIComponent(actionOf(binding.from, binding.imported).id)}`;
-  const generated = components.map(component => ({ component, out: generateComponent(component, source, { contracts, actionUrl }, diagnostics, world) }));
+  const actionSchema = options.actions ? binding => options.actions[binding.from]?.[binding.imported] ?? null : () => undefined;
+  const generated = components.map(component => ({ component, out: generateComponent(component, source, { contracts, actionUrl, actionSchema }, diagnostics, world) }));
   if (diagnostics.length) return { ...empty, ast };
   const byName = new Map(generated.map(g => [g.component.name, g.out]));
 

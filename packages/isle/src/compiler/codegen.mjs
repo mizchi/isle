@@ -357,6 +357,8 @@ export function generateComponent(component, source, options, diagnostics, world
     const events = [];
     let hasClass = false;
     const hash = ctx.hashes.join(' ');
+    let form = null;
+    const projected = ctx.form ? fieldAttributes(node, tag, ctx.form) : [];
     for (const attr of opening.attributes) {
       if (attr.type !== 'JSXAttribute' || attr.name.type !== 'JSXIdentifier') {
         fail(attr, 'E_ISLE_ATTRIBUTE', 'Spread and namespaced attributes are not supported.');
@@ -377,6 +379,9 @@ export function generateComponent(component, source, options, diagnostics, world
         const method = opening.attributes.find(a => a.type === 'JSXAttribute' && a.name.name === 'method');
         if (method) fail(method, 'E_ISLE_ACTION_FORM', 'A form whose action is a server action posts to it; leave its `method` out.');
         code += `$h+=${str(` method="post" action="${escapeHtml(options.actionUrl(actionBinding))}"`)};`;
+        const schema = options.actionSchema?.(actionBinding);
+        if (schema === null) fail(attr, 'E_ISLE_ACTION_SCHEMA', `The schema of \`${actionBinding.imported}\` is not read: write it in ${actionBinding.from} as \`export const ${actionBinding.imported} = action({ … }, run)\`, its fields object literals (or consts of them) of literal values.`);
+        if (schema) form = { schema, action: actionBinding.imported };
         continue;
       }
       const isClass = name === 'class' && hash;
@@ -404,6 +409,7 @@ export function generateComponent(component, source, options, diagnostics, world
       code += `$h+=$attr(${str(name)},${valueCode});`;
     }
     if (hash && !hasClass) code += `$h+=${str(` class="${hash}"`)};`;
+    for (const [name, value] of projected) code += `$h+=${str(value === true ? ` ${name}` : ` ${name}="${escapeHtml(String(value))}"`)};`;
     if (events.length) {
       const entries = [], captureCode = [];
       for (const attr of events) {
@@ -418,7 +424,7 @@ export function generateComponent(component, source, options, diagnostics, world
     if (dynamic.length) code += `$h+=${str(` data-isle-b="${dynamic.join(' ')}"`)};`;
     if (isRoot && resumableHere) code += `$h+=' data-isle="${component.name} '+$esc($id)+'"';`;
     code += `$h+='>';`;
-    const children = emitNodes(node.children, ctx);
+    const children = emitNodes(node.children, form ? { ...ctx, form } : ctx);
     if (VOID.has(tag)) {
       if (node.children.some(c => c.type !== 'JSXText' || jsxText(c.value))) fail(node, 'E_ISLE_VOID', `\`<${tag}>\` has no children.`);
     } else {
@@ -427,6 +433,42 @@ export function generateComponent(component, source, options, diagnostics, world
     for (const d of children.deps) deps.add(d);
     compiled.push(...children.compiled);
     return { code, deps, compiled };
+  };
+
+  // (An attribute the field gives is a diagnostic when written by hand: a constraint has one source.)
+  const fieldAttributes = (node, tag, form) => {
+    if (!['input', 'textarea', 'select'].includes(tag)) return [];
+    const attrs = new Map(node.openingElement.attributes.filter(a => a.type === 'JSXAttribute' && a.name.type === 'JSXIdentifier').map(a => [a.name.name, a]));
+    const literal = name => { const v = attrs.get(name)?.value; return v === null ? '' : v?.type === 'Literal' || v?.type === 'StringLiteral' ? String(v.value) : undefined; };
+    const name = literal('name');
+    if (name === undefined) return [];
+    const rule = Object.hasOwn(form.schema, name) ? form.schema[name] : undefined;
+    if (!rule) {
+      fail(attrs.get('name'), 'E_ISLE_ACTION_FIELD', `The action \`${form.action}\` has no field \`${name}\`: the server refuses a post with it.`);
+      return [];
+    }
+    const type = tag === 'input' ? literal('type') : undefined, out = [];
+    const want = rule.type === 'boolean' ? 'checkbox' : rule.type === 'number' ? 'number' : rule.format === 'email' ? 'email' : undefined;
+    if (tag === 'input' && want) {
+      if (type === undefined) out.push(['type', want]);
+      else if (type !== want && !(want === 'number' && type === 'range')) fail(attrs.get('type'), 'E_ISLE_ACTION_ATTRIBUTE', `The field \`${name}\` of \`${form.action}\` is ${want === 'email' ? 'an email address' : want === 'number' ? 'a number' : 'a checkbox'}: write type="${want}" or leave type out.`);
+    }
+    const numeric = rule.type === 'number' && (type ?? want) !== undefined && ['number', 'range'].includes(type ?? want);
+    if (rule.type === 'number' || (rule.type === 'string' && rule.minLength > 0)) out.push(['required', true]);
+    if (rule.type === 'string' && tag !== 'select') {
+      if (rule.minLength > 0) out.push(['minlength', rule.minLength]);
+      if ('maxLength' in rule) out.push(['maxlength', rule.maxLength]);
+      if ('pattern' in rule && tag === 'input') out.push(['pattern', rule.pattern]);
+    }
+    if (numeric) {
+      if ('min' in rule) out.push(['min', rule.min]);
+      if ('max' in rule) out.push(['max', rule.max]);
+      out.push(['step', rule.integer ? 1 : 'any']);
+    }
+    for (const [attr] of out) {
+      if (attr !== 'type' && attrs.has(attr)) fail(attrs.get(attr), 'E_ISLE_ACTION_ATTRIBUTE', `\`${attr}\` comes from the field \`${name}\` of \`${form.action}\`; leave it out.`);
+    }
+    return out;
   };
 
   const needInClient = (name, at) => {
