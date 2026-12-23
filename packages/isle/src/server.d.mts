@@ -17,3 +17,6 @@ export function action<const S extends Schema, R>(schema: S, run: (input: Infer<
 export function isAction(value: unknown): boolean;
 export function decode<S extends Schema>(schema: S, form: FormData): { ok: true; value: Infer<S> } | { ok: false; issues: Issue[] };
 export function handleAction(request: Request, found: Action<Schema, unknown> | undefined): Promise<Response>;
+export const ACTION_PATH: '/__isle/action/';
+/** Answers a post to `ACTION_PATH<id>` with the action of that id; `undefined` for any other path. */
+export function createActionHandler(actions: Record<string, Action<any, unknown>>): (request: Request) => Promise<Response | undefined>;

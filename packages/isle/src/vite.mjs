@@ -1,22 +1,25 @@
 // The Vite plugin: compiles `.tsrx` modules (the server module, `?isle=client&c=…`, `?isle=h&c=…&h=…` and
 // `?isle=pure&c=…`) with the .tsrx modules they import, renders the
-// mounts into `<!--isle:ssr-->` of index.html, inlines the scoped CSS, and adds the loader entry when a mount resumes.
+// mounts into `<!--isle:ssr-->` of index.html, inlines the scoped CSS, adds the loader entry when a mount resumes, and in a
+// build emits the server module of the actions beside the client output.
 
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
-import { dirname, relative, resolve as resolvePath } from 'node:path';
+import { dirname, join, relative, resolve as resolvePath } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { Readable } from 'node:stream';
 import { readFile } from 'node:fs/promises';
-import { runnerImport } from 'vite';
+import { build as viteBuild, runnerImport } from 'vite';
 import { compileModules, formatDiagnostics, resumableIn } from './compiler/graph.mjs';
 import { CAPTURE } from './runtime/loader.mjs';
-import { handleAction } from './server.mjs';
+import { ACTION_PATH, handleAction } from './server.mjs';
 
 const ENTRY = '/@isle/entry';
 const RESOLVED_ENTRY = '\0isle-entry';
 const LOADER = new URL('./runtime/loader.mjs', import.meta.url).pathname;
 const REMOTE = new URL('./runtime/remote.mjs', import.meta.url).pathname;
-const ACTION_PATH = '/__isle/action/';
+const SERVER = new URL('./server.mjs', import.meta.url).pathname;
+const ACTIONS_ENTRY = '\0isle-actions';
 
 /**
  * @typedef {{ component: string, props?: Record<string, unknown> }} Mount
@@ -37,6 +40,9 @@ export function isle(options) {
   /** @type {import('vite').Logger | undefined} */
   let logger;
   let root = process.cwd();
+  // The server module of the actions goes beside the client output (dist-server for dist), never in it: the client
+  // output is served as files.
+  let serverOutDir = resolvePath(root, 'dist-server');
   // An action's id: a hash of its module's path from the root and its export, so the page does not show the server's
   // files, and the same build answers the same id.
   const actionId = (file, name) => createHash('sha256').update(`${relative(root, file)}#${name}`).digest('hex').slice(0, 16);
@@ -79,24 +85,25 @@ export function isle(options) {
     return resumed.map(r => ({ ...r, handlers: modules.get(r.file).result.handlers[r.name] }));
   };
   const eventsOf = modules => [...new Set(resumedOf(modules).flatMap(r => r.handlers.map(h => h.event).filter(Boolean)))];
-  // POST /__isle/action/<id>: the actions the entry's modules import, found by id, each run by isle/server.
-  const actions = load => async (req, res, next) => {
+  const actionsOf = modules => [...modules].flatMap(([file, m]) => m.result.actions.map(a => ({ id: a.id, file: resolvePath(dirname(file), a.from), name: a.name })));
+  const middleware = handler => async (req, res, next) => {
     if (!req.url?.startsWith(ACTION_PATH)) return next();
     try {
-      const id = decodeURIComponent(req.url.slice(ACTION_PATH.length).split('?')[0]);
-      const modules = await graph(entry);
-      let found;
-      for (const [file, m] of modules) for (const a of m.result.actions) if (a.id === id) found = { file: resolvePath(dirname(file), a.from), name: a.name };
-      const exported = found ? (await load(found.file))[found.name] : undefined;
       const request = new Request(new URL(req.url, `http://${req.headers.host ?? 'localhost'}`), {
         method: req.method, headers: Object.entries(req.headers).flatMap(([k, v]) => (Array.isArray(v) ? v.map(x => [k, x]) : v === undefined ? [] : [[k, v]])),
         ...(req.method === 'GET' || req.method === 'HEAD' ? {} : { body: Readable.toWeb(req), duplex: 'half' }),
       });
-      const response = await handleAction(request, exported);
+      const response = await handler(request);
+      if (!response) return next();
       res.statusCode = response.status;
       response.headers.forEach((value, key) => res.setHeader(key, value));
       res.end(Buffer.from(await response.arrayBuffer()));
     } catch (error) { next(error); }
+  };
+  const actionsModule = modules => {
+    const found = actionsOf(modules);
+    return `import{createActionHandler}from${JSON.stringify(SERVER)};${found.map((a, i) => `import{${a.name === 'default' ? 'default' : a.name} as a${i}}from${JSON.stringify(a.file)};`).join('')}`
+      + `export const actions={${found.map((a, i) => `${JSON.stringify(a.id)}:a${i}`).join(',')}};export const handle=createActionHandler(actions);`;
   };
 
   const cssOf = modules => [...modules.values()].map(m => m.result.css).filter(Boolean).join('\n');
@@ -126,17 +133,34 @@ export function isle(options) {
 
   return [transform, {
     name: 'isle',
-    configResolved(config) { logger = config.logger; root = config.root; },
+    configResolved(config) { logger = config.logger; root = config.root; serverOutDir = `${resolvePath(root, config.build.outDir)}-server`; },
     // Every isle chunk is a leaf, so the preload helper and its polyfill would only add bytes to the entry.
     config: (_, env) => { building = env.command === 'build'; return { build: { modulePreload: false } }; },
     configureServer(s) {
       server = s;
-      s.middlewares.use(actions(file => s.ssrLoadModule(file)));
+      s.middlewares.use(middleware(async request => {
+        const id = decodeURIComponent(new URL(request.url).pathname.slice(ACTION_PATH.length));
+        const found = actionsOf(await graph(entry)).find(a => a.id === id);
+        return handleAction(request, found ? (await s.ssrLoadModule(found.file))[found.name] : undefined);
+      }));
     },
-    // Preview serves the build, whose actions run here from their source (a server of your own runs them with
-    // isle/server's handleAction).
     configurePreviewServer(s) {
-      s.middlewares.use(actions(async file => (await runnerImport(file, { configFile: false, logLevel: 'silent' })).module));
+      const file = join(serverOutDir, 'actions.mjs');
+      let handle;
+      s.middlewares.use(middleware(async request => {
+        if (!existsSync(file)) return undefined;
+        handle ??= (await import(pathToFileURL(file).href)).handle;
+        return handle(request);
+      }));
+    },
+    async closeBundle() {
+      if (!building) return;
+      const code = actionsModule(await graph(entry));
+      await viteBuild({
+        configFile: false, root, logLevel: 'warn',
+        plugins: [{ name: 'isle:actions', resolveId: id => (id === ACTIONS_ENTRY ? id : undefined), load: id => (id === ACTIONS_ENTRY ? code : undefined) }],
+        build: { ssr: true, outDir: serverOutDir, emptyOutDir: true, copyPublicDir: false, rollupOptions: { input: ACTIONS_ENTRY, output: { entryFileNames: 'actions.mjs' } } },
+      });
     },
     resolveId(id) { return id === ENTRY ? RESOLVED_ENTRY : undefined; },
     async load(id) {

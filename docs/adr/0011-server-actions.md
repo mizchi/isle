@@ -53,7 +53,16 @@ const send = async (event: SubmitEvent) => {
 ### 3. server は decode と検査を自分で行う
 
 `isle/server` の `handleAction(request, action)` は Web 標準の Request から Response を作る。Vite plugin は dev と
-preview でこれを `POST /__isle/action/<id>` に繋ぐ。他の server は同じ関数を自分で呼ぶ。
+preview でこれを `POST /__isle/action/<id>` に繋ぐ。
+
+production 用に、`vite build` は client の出力（`dist`）の隣の `dist-server/actions.mjs` に module を出す（2026-12-23 に
+追加）。entry の module が import する action を id で引く `actions` と、`createActionHandler(actions)` で作った
+`handle(request)` を export する。
+
+- client の出力の中には置かない。そこは file として配信されるので、action の code が URL で読めてしまう。
+- `handle` は action の path 以外には `undefined` を返し、server は他の route に進む。id は own property だけを引く。
+- preview はこの module で答える。dev は従来どおり、今の module の graph から id で action を探して source から読む。
+- 依存の package は SSR の build の既定どおり external にし、bundle しない（server に node_modules がある前提）。
 
 - 他の origin からの POST（`Origin` が違う、または `Sec-Fetch-Site: cross-site`）は 403。form は他のサイトからも
   POST できるため。
@@ -71,7 +80,6 @@ preview でこれを `POST /__isle/action/<id>` に繋ぐ。他の server は同
 - schema から input の属性（required、minlength など）を作る投影。今は手で書く。
 - JavaScript のない form の検証エラーを HTML で返すこと。今は text の 422。
 - handler が FormData を読むのは module の取得後。event のときの値を捕まえることはしていない（旧実装はしていた）。
-- production の server 用の action の一覧（manifest）。preview は source から action を読む。
 
 ## 検証
 
@@ -82,4 +90,6 @@ preview でこれを `POST /__isle/action/<id>` に繋ぐ。他の server は同
 - `e2e/actions.spec.mjs`（`examples/newsletter`）: handler からの呼び出しでページが再読み込みされずに結果が出ること、
   script に action の module の文字列がないこと、browser の検証を外した入力を server が field と code で拒むこと、
   JavaScript なしで POST と 303 が起きること。
+- `test/actions-build.test.mjs`: build が `dist-server/actions.mjs` を出し、その id が HTML の form と一致し、`handle` が
+  POST に答え、action の code が `dist` のどの file にもないこと。
 - `examples/newsletter` は veriss の build の gate で verified。

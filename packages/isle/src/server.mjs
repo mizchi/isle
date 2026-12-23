@@ -140,3 +140,22 @@ export async function handleAction(request, found) {
   try { const url = new URL(referer ?? '', origin); if (url.origin === origin) back = url.pathname + url.search; } catch {}
   return new Response(null, { status: 303, headers: { location: back } });
 }
+
+/** The path a form's action and a handler's call post to, followed by the action's id. */
+export const ACTION_PATH = '/__isle/action/';
+
+/**
+ * A request handler for the actions a build emitted, by id: it answers a post to `ACTION_PATH<id>`, and `undefined`
+ * for any other path, so a server goes on to its other routes.
+ * @param {Record<string, ReturnType<typeof action>>} actions
+ * @returns {(request: Request) => Promise<Response | undefined>}
+ */
+export function createActionHandler(actions) {
+  return async request => {
+    const { pathname } = new URL(request.url);
+    if (!pathname.startsWith(ACTION_PATH)) return undefined;
+    let id;
+    try { id = decodeURIComponent(pathname.slice(ACTION_PATH.length)); } catch { return new Response(null, { status: 404 }); }
+    return handleAction(request, Object.hasOwn(actions, id) ? actions[id] : undefined);
+  };
+}

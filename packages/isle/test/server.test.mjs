@@ -2,7 +2,7 @@
 // input. What it answers is JSON for the browser's fetch, and a redirect back for a form posted without JavaScript.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { action, decode, handleAction } from '../src/server.mjs';
+import { action, createActionHandler, decode, handleAction } from '../src/server.mjs';
 
 const signup = action({
   email: { type: 'string', minLength: 3, maxLength: 80, format: 'email' },
@@ -74,4 +74,20 @@ test('a schema that is not one is refused when the action is declared', () => {
   assert.throws(() => action({ email: { type: 'date' } }, async () => 0), /email/);
   assert.throws(() => action({ email: { type: 'string', minLenght: 3 } }, async () => 0), /minLenght/);
   assert.throws(() => action({ email: { type: 'string', pattern: '(' } }, async () => 0), /pattern/);
+});
+
+test('a handler built from the actions by id answers the posts to their path, and nothing else', async () => {
+  const handle = createActionHandler({ abc123: signup });
+  const post = (path, init = {}) => new Request(`http://site.example${path}`, { method: 'POST', body: form(valid), headers: { accept: 'application/json' }, ...init });
+  const ok = await handle(post('/__isle/action/abc123'));
+  assert.equal(ok.status, 200);
+  assert.deepEqual(await ok.json(), { ok: true, value: { welcome: 'a@b.example' } });
+  // another path is not the handler's: the server goes on to its other routes
+  assert.equal(await handle(post('/signup')), undefined);
+  assert.equal(await handle(post('/__isle/actionabc123')), undefined);
+  // an id the build did not emit, or one only the object's prototype has, is not found
+  for (const id of ['nope', '__proto__', 'constructor', 'toString']) assert.equal((await handle(post(`/__isle/action/${id}`))).status, 404, id);
+  // the method and origin checks of handleAction still apply
+  assert.equal((await handle(new Request('http://site.example/__isle/action/abc123'))).status, 405);
+  assert.equal((await handle(post('/__isle/action/abc123', { headers: { origin: 'http://evil.example' } }))).status, 403);
 });

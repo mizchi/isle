@@ -112,11 +112,22 @@ const send = async (event: SubmitEvent) => {
   303 で戻します。
 - handler の chunk は action の module ではなく stub（`isle/remote`）を import します。action の module は browser に
   届きません。
-- server（`handleAction`、dev と preview では Vite plugin）は、他の origin からの POST を 403 にし、FormData を schema で
+- server（`handleAction`）は、他の origin からの POST を 403 にし、FormData を schema で
   厳密に decode して検査してから `run` を呼びます。失敗は 422 と `{ field, code }` の一覧で、値やエラーの文面は返しません。
 - それ以外の場所で action の名前を使うと `E_ISLE_ACTION_PLACE`、`method` の併記は `E_ISLE_ACTION_FORM` です。
 
-`examples/newsletter` が例です（`e2e/actions.spec.mjs`）。
+`vite build` は、client の出力（`dist`）の隣の `dist-server/actions.mjs` に、ページが使う action だけを集めた server 用の
+module を出します。client の出力は file として配信されるので、その中には置きません。自分の server では、その `handle` を
+他の route より先に呼びます。
+
+```js
+import { handle } from './dist-server/actions.mjs';
+// action への POST なら Response、それ以外の request なら undefined
+const response = (await handle(request)) ?? serveStatic(request);
+```
+
+dev は action を source から、preview はこの module から読みます。`examples/newsletter` が例です（`e2e/actions.spec.mjs`、
+`test/actions-build.test.mjs`）。
 
 ## 早い操作
 
