@@ -18,7 +18,8 @@ export function remote(id) {
   };
 }
 
-// A record goes as a form posts it: a checkbox's false is left out, as an unchecked box is.
+// A record goes as a form posts it: a checkbox's false is left out, as an unchecked box is, and a list is one entry per
+// value, as a group of checkboxes posts it.
 function formOf(input) {
   if (input instanceof FormData) return input;
   // (Not the form as it is now: a handler runs once its module arrives, and the values may have been edited since the
@@ -26,8 +27,10 @@ function formOf(input) {
   if (typeof HTMLFormElement !== 'undefined' && input instanceof HTMLFormElement) return globalThis[Symbol.for('isle.forms')]?.get(input) ?? new FormData(input);
   const form = new FormData();
   for (const [name, value] of Object.entries(input ?? {})) {
-    if (value === false || value == null) continue;
-    form.append(name, value === true ? 'on' : String(value));
+    for (const v of Array.isArray(value) ? value : [value]) {
+      if (v === false || v == null) continue;
+      form.append(name, v === true ? 'on' : String(v));
+    }
   }
   return form;
 }

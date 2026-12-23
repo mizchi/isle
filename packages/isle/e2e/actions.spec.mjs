@@ -124,3 +124,12 @@ test('the action refuses what only it can check, an email already subscribed, as
   await page.getByRole('button', { name: 'Subscribe' }).click();
   await expect(page.locator('output')).toHaveText('Check: email taken');
 });
+
+test('a group of checkboxes with one name reaches the action as a list of the checked values', async ({ page }) => {
+  await page.goto(URL);
+  await page.getByLabel('Email').fill('topics@b.example');
+  await page.getByLabel('CSS').check();
+  await page.getByLabel('JavaScript').check();
+  await page.getByRole('button', { name: 'Subscribe' }).click();
+  await expect(page.locator('output')).toHaveText(/^Subscribed topics@b\.example \(#\d+\) on css, js$/);
+});

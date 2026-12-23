@@ -1,10 +1,13 @@
-export type StringField = { type: 'string'; minLength?: number; maxLength?: number; pattern?: string; format?: 'email' };
-export type NumberField = { type: 'number'; min?: number; max?: number; integer?: boolean };
+/** optional: left out or empty is undefined. multiple: every value of the name, as a list (minItems, maxItems). */
+type Presence = { optional?: boolean; multiple?: false; minItems?: never; maxItems?: never } | { optional?: false; multiple: true; minItems?: number; maxItems?: number };
+export type StringField = { type: 'string'; minLength?: number; maxLength?: number; pattern?: string; format?: 'email' } & Presence;
+export type NumberField = { type: 'number'; min?: number; max?: number; integer?: boolean } & Presence;
 export type BooleanField = { type: 'boolean' };
 export type Field = StringField | NumberField | BooleanField;
 export type Schema = Record<string, Field>;
+type Scalar<F> = F extends { type: 'string' } ? string : F extends { type: 'number' } ? number : boolean;
 export type Infer<S extends Schema> = {
-  [K in keyof S]: S[K] extends { type: 'string' } ? string : S[K] extends { type: 'number' } ? number : boolean;
+  [K in keyof S]: S[K] extends { multiple: true } ? Scalar<S[K]>[] : S[K] extends { optional: true } ? Scalar<S[K]> | undefined : Scalar<S[K]>;
 };
 export type Issue = { field: string; code: string; message?: string };
 export type ActionResult<R> = { ok: true; value: R } | { ok: false; issues: Issue[] } | { ok: false; error: string };

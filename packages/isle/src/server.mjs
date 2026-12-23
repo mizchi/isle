@@ -4,7 +4,8 @@
 
 const ACTION = Symbol.for('isle.action');
 const TYPES = new Set(['string', 'number', 'boolean']);
-const RULES = { string: ['minLength', 'maxLength', 'pattern', 'format'], number: ['min', 'max', 'integer'], boolean: [] };
+const LIST = ['optional', 'multiple', 'minItems', 'maxItems'];
+const RULES = { string: ['minLength', 'maxLength', 'pattern', 'format', ...LIST], number: ['min', 'max', 'integer', ...LIST], boolean: [] };
 // The order issues come in, for a field: the HTML constraints' order.
 const ORDER = ['minLength', 'maxLength', 'min', 'max', 'integer', 'pattern', 'format'];
 // HTML's valid e-mail address (the grammar a type="email" input checks), not RFC 5322.
@@ -55,7 +56,10 @@ function checkSchema(schema) {
     for (const key of Object.keys(rule)) {
       if (key !== 'type' && !RULES[rule.type].includes(key)) throw new TypeError(`isle: the field \`${field}\` (${rule.type}) has no rule \`${key}\``);
     }
-    for (const key of ['minLength', 'maxLength']) if (key in rule && !(Number.isSafeInteger(rule[key]) && rule[key] >= 0)) throw new TypeError(`isle: \`${field}\`.${key} is not a length`);
+    for (const key of ['minLength', 'maxLength', 'minItems', 'maxItems']) if (key in rule && !(Number.isSafeInteger(rule[key]) && rule[key] >= 0)) throw new TypeError(`isle: \`${field}\`.${key} is not a length`);
+    for (const key of ['optional', 'multiple']) if (key in rule && typeof rule[key] !== 'boolean') throw new TypeError(`isle: \`${field}\`.${key} is true or false`);
+    if (rule.optional && rule.multiple) throw new TypeError(`isle: \`${field}\` is optional or multiple, not both (a multiple field may be empty)`);
+    for (const key of ['minItems', 'maxItems']) if (key in rule && !rule.multiple) throw new TypeError(`isle: \`${field}\`.${key} is for a multiple field`);
     for (const key of ['min', 'max']) if (key in rule && !Number.isFinite(rule[key])) throw new TypeError(`isle: \`${field}\`.${key} is not a number`);
     if ('integer' in rule && typeof rule.integer !== 'boolean') throw new TypeError(`isle: \`${field}\`.integer is true or false`);
     if ('format' in rule && rule.format !== 'email') throw new TypeError(`isle: \`${field}\`.format is 'email'`);
@@ -92,20 +96,43 @@ export function decode(schema, formData) {
       value[field] = all.length === 1;
       continue;
     }
+    if (rule.multiple) {
+      const codes = new Set();
+      if ('minItems' in rule && all.length < rule.minItems) codes.add('minItems');
+      if ('maxItems' in rule && all.length > rule.maxItems) codes.add('maxItems');
+      const read = all.map(raw => one(rule, raw));
+      for (const r of read) if (r.code) codes.add(r.code);
+      for (const code of ORDER) if (code in rule && read.some(r => !r.code && !holds(code, rule, r.value))) codes.add(code);
+      if (codes.size) { for (const code of ['minItems', 'maxItems', 'type', ...ORDER]) if (codes.has(code)) issues.push({ field, code }); continue; }
+      value[field] = read.map(r => r.value);
+      continue;
+    }
+    if (rule.optional && (all.length === 0 || (all.length === 1 && all[0] === ''))) { value[field] = undefined; continue; }
     if (all.length === 0) { issues.push({ field, code: 'missing' }); continue; }
     if (all.length > 1) { issues.push({ field, code: 'duplicate' }); continue; }
-    const raw = all[0];
-    if (typeof raw !== 'string') { issues.push({ field, code: 'type' }); continue; }
-    // A textarea posts CRLF; its value in the browser is LF, which its length was checked against there.
-    const text = raw.replace(/\r\n?/g, '\n');
-    if (rule.type === 'number') {
-      const n = NUMBER.test(text) ? Number(text) : NaN;
-      if (!Number.isFinite(n) || Object.is(n, -0)) { issues.push({ field, code: 'type' }); continue; }
-      value[field] = n;
-    } else value[field] = text;
+    const r = one(rule, all[0]);
+    if (r.code) { issues.push({ field, code: r.code }); continue; }
+    value[field] = r.value;
     for (const code of ORDER) if (code in rule && !holds(code, rule, value[field])) issues.push({ field, code });
   }
   return issues.length ? { ok: false, issues } : { ok: true, value };
+}
+
+// One posted value as the field's type: text (a textarea posts CRLF; its value in the browser is LF, which its length was
+// checked against there) or a number as a form writes it.
+function one(rule, raw) {
+  if (typeof raw !== 'string') return { code: 'type' };
+  const text = raw.replace(/\r\n?/g, '\n');
+  if (rule.type !== 'number') return { value: text };
+  const n = NUMBER.test(text) ? Number(text) : NaN;
+  return !Number.isFinite(n) || Object.is(n, -0) ? { code: 'type' } : { value: n };
+}
+
+// (Compiled here when this instance has not: the rule may come from another instance's action(), as in dev.)
+function patternOf(rule) {
+  let pattern = patterns.get(rule);
+  if (!pattern) patterns.set(rule, (pattern = new RegExp(`^(?:${rule.pattern})$`, 'u')));
+  return pattern;
 }
 
 function holds(code, rule, v) {
@@ -115,7 +142,7 @@ function holds(code, rule, v) {
     case 'min': return v >= rule.min;
     case 'max': return v <= rule.max;
     case 'integer': return !rule.integer || Number.isSafeInteger(v);
-    case 'pattern': return patterns.get(rule).test(v);
+    case 'pattern': return patternOf(rule).test(v);
     case 'format': return EMAIL.test(v);
   }
   return true;
@@ -181,6 +208,8 @@ function sentence({ code }, rule) {
     case 'missing': return 'is required';
     case 'duplicate': return 'was sent more than once';
     case 'type': return rule.type === 'number' ? 'must be a number' : 'must be text';
+    case 'minItems': return `must have at least ${rule.minItems} ${rule.minItems === 1 ? 'value' : 'values'}`;
+    case 'maxItems': return `must have at most ${rule.maxItems} ${rule.maxItems === 1 ? 'value' : 'values'}`;
     case 'minLength': return `must be at least ${rule.minLength} characters`;
     case 'maxLength': return `must be at most ${rule.maxLength} characters`;
     case 'min': return `must be at least ${rule.min}`;

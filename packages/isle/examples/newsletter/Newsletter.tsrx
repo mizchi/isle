@@ -9,7 +9,7 @@ export function Newsletter() @{
     message.value = 'Sending…';
     const result = await subscribe(event.target as HTMLFormElement);
     pending.value = false;
-    message.value = result.ok ? `Subscribed ${result.value.email} (#${result.value.count})`
+    message.value = result.ok ? `Subscribed ${result.value.email} (#${result.value.count})${result.value.topics.length ? ` on ${result.value.topics.join(', ')}` : ''}`
       : 'issues' in result ? `Check: ${result.issues.map(i => `${i.field} ${i.code}`).join(', ')}` : `Not sent: ${result.error}`;
   };
 
@@ -18,6 +18,8 @@ export function Newsletter() @{
       <label for="email">Email</label>
       <input id="email" name="email" type="email" />
       <label class="weekly"><input name="weekly" type="checkbox" /><span>Weekly digest</span></label>
+      <label class="weekly"><input name="topics" type="checkbox" value="css" /><span>CSS</span></label>
+      <label class="weekly"><input name="topics" type="checkbox" value="js" /><span>JavaScript</span></label>
       <button type="submit" disabled={pending.value}>Subscribe</button>
       <output aria-live="polite">{message.value}</output>
     </form>

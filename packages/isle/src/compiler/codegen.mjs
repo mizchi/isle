@@ -448,14 +448,15 @@ export function generateComponent(component, source, options, diagnostics, world
       return [];
     }
     const type = tag === 'input' ? literal('type') : undefined, out = [];
-    const want = rule.type === 'boolean' ? 'checkbox' : rule.type === 'number' ? 'number' : rule.format === 'email' ? 'email' : undefined;
+    const want = rule.multiple ? undefined : rule.type === 'boolean' ? 'checkbox' : rule.type === 'number' ? 'number' : rule.format === 'email' ? 'email' : undefined;
     if (tag === 'input' && want) {
       if (type === undefined) out.push(['type', want]);
       else if (type !== want && !(want === 'number' && type === 'range')) fail(attrs.get('type'), 'E_ISLE_ACTION_ATTRIBUTE', `The field \`${name}\` of \`${form.action}\` is ${want === 'email' ? 'an email address' : want === 'number' ? 'a number' : 'a checkbox'}: write type="${want}" or leave type out.`);
     }
     const numeric = rule.type === 'number' && (type ?? want) !== undefined && ['number', 'range'].includes(type ?? want);
-    if (rule.type === 'number' || (rule.type === 'string' && rule.minLength > 0)) out.push(['required', true]);
-    if (rule.type === 'string' && tag !== 'select') {
+    if (rule.multiple && tag === 'select') out.push(['multiple', true]);
+    if (!rule.optional && !rule.multiple && (rule.type === 'number' || (rule.type === 'string' && rule.minLength > 0))) out.push(['required', true]);
+    if (rule.type === 'string' && tag !== 'select' && !['checkbox', 'radio'].includes(type)) {
       if (rule.minLength > 0) out.push(['minlength', rule.minLength]);
       if ('maxLength' in rule) out.push(['maxlength', rule.maxLength]);
       if ('pattern' in rule && tag === 'input') out.push(['pattern', rule.pattern]);

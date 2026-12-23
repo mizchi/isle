@@ -180,3 +180,51 @@ test('an action refuses an input it checks itself by returning invalid(): the sa
   assert.deepEqual(await (await send([['email', 'new@b.example'], ['password', 'x'], ['confirm', 'x']])).json(), { ok: true, value: 'new@b.example' });
   for (const wrong of [[], [{ field: 'email' }], [{ field: 'email', code: 'taken', message: 3 }], 'email']) assert.throws(() => invalid(wrong), /invalid\(\) takes/, JSON.stringify(wrong));
 });
+
+test('an optional field may be left out or empty, and is then undefined and unchecked', () => {
+  const schema = action({
+    phone: { type: 'string', optional: true, pattern: '[0-9]{3,}' },
+    age: { type: 'number', optional: true, min: 18 },
+  }, () => null).schema;
+  assert.deepEqual(decode(schema, form([])), { ok: true, value: { phone: undefined, age: undefined } });
+  assert.deepEqual(decode(schema, form([['phone', ''], ['age', '']])), { ok: true, value: { phone: undefined, age: undefined } });
+  assert.deepEqual(decode(schema, form([['phone', '0123'], ['age', '20']])), { ok: true, value: { phone: '0123', age: 20 } });
+  // Given, it is checked as any field is.
+  assert.deepEqual(decode(schema, form([['phone', 'x'], ['age', '17']])).issues, [{ field: 'phone', code: 'pattern' }, { field: 'age', code: 'min' }]);
+  assert.deepEqual(decode(schema, form([['phone', '1234'], ['phone', '5678']])).issues, [{ field: 'phone', code: 'duplicate' }]);
+});
+
+test('a multiple field takes every value of its name, each checked, as many as minItems and maxItems allow', () => {
+  const schema = action({
+    topics: { type: 'string', multiple: true, maxItems: 2, pattern: '[a-z]+' },
+    ids: { type: 'number', multiple: true, minItems: 1, integer: true },
+  }, () => null).schema;
+  assert.deepEqual(decode(schema, form([['topics', 'css'], ['topics', 'js'], ['ids', '1'], ['ids', '2']])), { ok: true, value: { topics: ['css', 'js'], ids: [1, 2] } });
+  // None sent is an empty list (an unchecked group of checkboxes sends nothing).
+  assert.deepEqual(decode(schema, form([['ids', '3']])), { ok: true, value: { topics: [], ids: [3] } });
+  assert.deepEqual(decode(schema, form([['topics', 'a'], ['topics', 'b'], ['topics', 'c']])).issues, [{ field: 'topics', code: 'maxItems' }, { field: 'ids', code: 'minItems' }]);
+  // Each value is checked; a code is given once for the field however many values break it.
+  assert.deepEqual(decode(schema, form([['topics', 'A'], ['topics', 'B'], ['ids', '1.5'], ['ids', 'x']])).issues, [{ field: 'topics', code: 'pattern' }, { field: 'ids', code: 'type' }, { field: 'ids', code: 'integer' }]);
+});
+
+test('optional and multiple are for text and number fields, one at a time, with list bounds only on a multiple one', () => {
+  for (const [field, message] of [
+    [{ type: 'boolean', optional: true }, /has no rule `optional`/],
+    [{ type: 'boolean', multiple: true }, /has no rule `multiple`/],
+    [{ type: 'string', optional: true, multiple: true }, /optional or multiple, not both/],
+    [{ type: 'string', maxItems: 2 }, /maxItems is for a multiple field/],
+    [{ type: 'string', multiple: true, minItems: -1 }, /minItems is not a length/],
+    [{ type: 'string', optional: 'yes' }, /optional is true or false/],
+  ]) assert.throws(() => action({ f: field }, () => null), message, JSON.stringify(field));
+});
+
+// (In dev and preview the action is made by another instance of this module than the one that answers the post: Vite
+// loads it again with the action's module, and a build's bundle carries its own copy.)
+test('an action made by another instance of isle/server is answered with its pattern checked', async () => {
+  const other = await import('../src/server.mjs?another-instance');
+  assert.notEqual(other.action, action);
+  const coded = other.action({ code: { type: 'string', pattern: '[A-Z]{3}' }, tags: { type: 'string', multiple: true, pattern: '[a-z]+' } }, async input => input);
+  const answer = async entries => (await handleAction(post(form(entries), { accept: 'application/json' }), coded)).json();
+  assert.deepEqual(await answer([['code', 'ABC'], ['tags', 'a']]), { ok: true, value: { code: 'ABC', tags: ['a'] } });
+  assert.deepEqual(await answer([['code', 'abc'], ['tags', 'A']]), { ok: false, issues: [{ field: 'code', code: 'pattern' }, { field: 'tags', code: 'pattern' }] });
+});

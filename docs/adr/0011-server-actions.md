@@ -90,6 +90,18 @@ submit は、event を溜める inline script が同じ時点で値を取って 
   preview と production では build の bundle が自分の copy を持つので、plugin の `handleAction` と同じ symbol でないと
   ただの値として 200 で返ってしまう（dev のテストで実際にそうなった）。
 
+### 2d. optional と multiple
+
+（2026-12-23 に追加）string と number の field に `optional: true` か `multiple: true` を書ける（両方は書けない）。
+
+- optional: 送られない、または空の値は `undefined` で、制約を検査しない。input に `required` を付けない（HTML の
+  `minlength` も空の値には効かないので、browser と server が揃う）。型は `T | undefined`。
+- multiple: 同じ名前の値をすべて配列で受け、各値に制約を当てる（issue の code は field ごとに一度）。個数は `minItems`、
+  `maxItems`。送られなければ空の配列（何も選ばない checkbox の組は何も送らない）。select には `multiple` を付け、
+  checkbox と radio には文字列の制約を付けない。型は `T[]`。`remote` に record を渡すと、配列は値ごとの entry になる。
+- `pattern` の RegExp は、それを使う instance が持っていなければその場で作る。dev と preview では action を作る instance
+  と post に答える instance が違い、作った側の WeakMap は答える側から見えない（`pattern` を持つ field で 500 になった）。
+
 ### 3. server は decode と検査を自分で行う
 
 `isle/server` の `handleAction(request, action)` は Web 標準の Request から Response を作る。Vite plugin は dev と
@@ -121,7 +133,7 @@ production 用に、`vite build` は client の出力（`dist`）の隣の `dist
 ## 今回入れなかったもの
 
 - policy の宣言（action ごとの guard など）と isle 側の session。全 action で同じ前置きが増えたら考える。
-- schema の宣言としての相関（sameAs など）、optional と配列。相関は `run` の中で `invalid()` を返す。
+- schema の宣言としての相関（sameAs など）。相関は `run` の中で `invalid()` を返す。
 - 子 component の中の input の検査。form の中に直接書いた input だけを見る。
 - JavaScript のない form のエラーのページで、field の名前でなく label を出すこと、文面を変えること、英語以外の言語。
 

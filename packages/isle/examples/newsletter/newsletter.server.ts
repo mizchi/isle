@@ -7,8 +7,9 @@ const subscribers: string[] = [];
 export const subscribe = action({
   email: { type: 'string', minLength: 3, maxLength: 120, format: 'email' },
   weekly: { type: 'boolean' },
-}, async ({ email, weekly }) => {
+  topics: { type: 'string', multiple: true, pattern: 'css|js' },
+}, async ({ email, weekly, topics }) => {
   if (subscribers.includes(email)) return invalid([{ field: 'email', code: 'taken', message: 'is already subscribed' }]);
   subscribers.push(email);
-  return { email, weekly, count: subscribers.length };
+  return { email, weekly, topics, count: subscribers.length };
 });

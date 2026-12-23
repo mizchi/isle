@@ -123,6 +123,8 @@ const send = async (event: SubmitEvent) => {
   schema にない `name` は `E_ISLE_ACTION_FIELD`、schema が付ける属性を自分で書くと `E_ISLE_ACTION_ATTRIBUTE` です。schema は
   `.server.ts` を実行せずに読むので、`action({ … }, run)` の object literal（または top-level の const）に literal で書きます。
   読めなければ `E_ISLE_ACTION_SCHEMA` です。
+- string と number の field は `optional: true`（空なら `undefined`、`required` を付けない）か `multiple: true`（同じ名前の
+  値を配列で受ける。checkbox の組や `<select multiple>`。個数は `minItems`、`maxItems`）にできます。
 - それ以外の場所で action の名前を使うと `E_ISLE_ACTION_PLACE`、`method` の併記は `E_ISLE_ACTION_FORM` です。
 
 `vite build` は、client の出力（`dist`）の隣の `dist-server/actions.mjs` に、ページが使う action だけを集めた server 用の

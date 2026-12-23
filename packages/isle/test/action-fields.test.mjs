@@ -14,6 +14,12 @@ export const signup = action({
   note: contact,
   accepted: { type: 'boolean' },
 }, async input => input);
+export const profile = action({
+  phone: { type: 'string', optional: true, minLength: 3, maxLength: 20 },
+  age: { type: 'number', optional: true, min: 18 },
+  topics: { type: 'string', multiple: true, maxItems: 2, pattern: '[a-z]+' },
+  lang: { type: 'string', multiple: true },
+}, async input => input);
 export const opaque = action(makeSchema(), async input => input);
 function makeSchema() { return { email: { type: 'string' } }; }
 `;
@@ -77,4 +83,21 @@ test('an input the server would refuse, a constraint written twice and a schema 
     <form action={signup}><input name="email" type="email" /><input name={message.value} /></form>
     <input name="nickname" />
   </div>`), []);
+});
+
+test('an optional field asks for nothing when empty, and a multiple one is a group of choices or a select with multiple', async () => {
+  const out = await compileWith(`<form action={profile}>
+    <input name="phone" />
+    <input name="age" />
+    <input name="topics" type="checkbox" value="css" />
+    <input name="topics" type="checkbox" value="js" />
+    <select name="lang"><option>en</option><option>ja</option></select>
+  </form>`, "import { profile } from './signup.server.ts';");
+  assert.deepEqual(out.diagnostics, []);
+  const html = await render(out);
+  // HTML's minlength does not apply to an empty value, as the optional field is not checked when empty.
+  assert.equal(tagOf(html, 'phone'), '<input name="phone" minlength="3" maxlength="20">');
+  assert.equal(tagOf(html, 'age'), '<input name="age" type="number" min="18" step="any">');
+  assert.deepEqual([...html.matchAll(/<input[^>]* name="topics"[^>]*>/g)].map(m => m[0]), ['<input name="topics" type="checkbox" value="css">', '<input name="topics" type="checkbox" value="js">']);
+  assert.equal(tagOf(html, 'lang'), '<select name="lang" multiple>');
 });
