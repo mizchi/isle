@@ -11,11 +11,11 @@ test('the page has the @pending text in the place of the posts, which the browse
   expect(html).not.toContain('Layout contracts');
   await page.goto(URL);
   await expect(page.locator('.feed .note')).toHaveText('Loading posts…');
-  const before = await page.locator('.more').boundingBox();
+  const before = await page.locator('.feed .more').boundingBox();
   release();
-  await expect(page.locator('.posts li')).toHaveText(['Layout contracts, checked statically', 'Resuming on the first event', 'Server actions with a schema']);
+  await expect(page.locator('.feed .posts li')).toHaveText(['Layout contracts, checked statically', 'Resuming on the first event', 'Server actions with a schema']);
   await expect(page.locator('.feed .note')).toHaveCount(0);
-  expect(await page.locator('.more').boundingBox()).toEqual(before);
+  expect(await page.locator('.feed .more').boundingBox()).toEqual(before);
 });
 
 test('a result that is not ok renders as the block says, and a block that throws renders @catch', async ({ page }) => {
@@ -32,24 +32,50 @@ test('a result that is not ok renders as the block says, and a block that throws
 test('choosing a topic shows @pending again and reads the posts of that topic; an earlier read that ends later is dropped', async ({ page }) => {
   const held = [];
   await page.goto(URL);
-  await expect(page.locator('.posts li')).toHaveCount(3);
-  const before = await page.locator('.more').boundingBox();
+  await expect(page.locator('.feed .posts li')).toHaveCount(3);
+  const before = await page.locator('.feed .more').boundingBox();
   await page.route('**/__isle/action/**', route => { held.push(route); });
-  await page.getByRole('button', { name: 'CSS' }).click();
+  await page.locator('.feed').getByRole('button', { name: 'CSS' }).click();
   await expect(page.locator('.feed .note')).toHaveText('Loading posts…');
-  await expect(page.getByRole('button', { name: 'CSS' })).toHaveAttribute('aria-pressed', 'true');
-  expect(await page.locator('.more').boundingBox()).toEqual(before);
-  await page.getByRole('button', { name: 'JavaScript' }).click();
+  await expect(page.locator('.feed').getByRole('button', { name: 'CSS' })).toHaveAttribute('aria-pressed', 'true');
+  expect(await page.locator('.feed .more').boundingBox()).toEqual(before);
+  await page.locator('.feed').getByRole('button', { name: 'JavaScript' }).click();
   await expect.poll(() => held.length).toBe(2);
   // The JavaScript read answers first; the CSS read, which it replaced, answers after it and changes nothing.
   await held[1].continue();
-  await expect(page.locator('.posts li')).toHaveText(['Resuming on the first event', 'Server actions with a schema']);
+  await expect(page.locator('.feed .posts li')).toHaveText(['Resuming on the first event', 'Server actions with a schema']);
   await held[0].continue();
   await page.waitForLoadState('networkidle');
-  await expect(page.locator('.posts li')).toHaveText(['Resuming on the first event', 'Server actions with a schema']);
-  expect(await page.locator('.more').boundingBox()).toEqual(before);
+  await expect(page.locator('.feed .posts li')).toHaveText(['Resuming on the first event', 'Server actions with a schema']);
+  expect(await page.locator('.feed .more').boundingBox()).toEqual(before);
   // Choosing the topic it shows already reads nothing.
-  await page.getByRole('button', { name: 'JavaScript' }).click();
+  await page.locator('.feed').getByRole('button', { name: 'JavaScript' }).click();
   await page.waitForTimeout(300);
   expect(held.length).toBe(2);
+});
+
+test('data-isle-reload="keep" keeps the posts on the page, aria-busy, while another topic is read', async ({ page }) => {
+  const held = [];
+  const archive = page.locator('.archive');
+  await page.goto(URL);
+  await expect(archive.locator('.posts li')).toHaveCount(3);
+  const before = await archive.locator('.more').boundingBox();
+  await page.route('**/__isle/action/**', route => { held.push(route); });
+  await archive.getByRole('button', { name: 'CSS' }).click();
+  await expect.poll(() => held.length).toBe(1);
+  await expect(archive.locator('.slot')).toHaveAttribute('aria-busy', 'true');
+  // The previous result stays, @pending does not come back.
+  await expect(archive.locator('.posts li')).toHaveCount(3);
+  await expect(archive.locator('.note')).toHaveCount(0);
+  await archive.getByRole('button', { name: 'JavaScript' }).click();
+  await expect.poll(() => held.length).toBe(2);
+  // The replaced read ends first: it changes nothing, and the list stays busy until the last read ends.
+  await held[0].continue();
+  await page.waitForTimeout(300);
+  await expect(archive.locator('.posts li')).toHaveCount(3);
+  await expect(archive.locator('.slot')).toHaveAttribute('aria-busy', 'true');
+  await held[1].continue();
+  await expect(archive.locator('.posts li')).toHaveText(['Resuming on the first event', 'Server actions with a schema']);
+  await expect(archive.locator('.slot')).not.toHaveAttribute('aria-busy', /.*/);
+  expect(await archive.locator('.more').boundingBox()).toEqual(before);
 });

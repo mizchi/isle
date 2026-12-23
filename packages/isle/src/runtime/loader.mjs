@@ -40,18 +40,23 @@ async function load(root, components) {
 }
 
 // (Not on the root's queue: an event does not wait for the data.) Each run reads the state as it was when it began;
-// a run that a later one has replaced puts nothing in the page.
-async function rerender(root, state, [id, render, pending], waiting) {
+// a run that a later one has replaced puts nothing in the page. Running again, the region shows @pending, or, kept
+// (data-isle-reload="keep"), keeps what it shows and its element is aria-busy until the last run ends.
+async function rerender(root, state, [id, render, pending, , keep], waiting) {
   const run = (state.runs.get(id) ?? 0) + 1;
   state.runs.set(id, run);
   const { p, k } = state, s = structuredClone(state.s);
-  if (waiting) { const start = mark(root, state, id); replace(start, closing(start, `]${id}`), parse(pending(s, p, k))); }
+  const busy = waiting && keep ? mark(root, state, id).parentElement : null;
+  if (busy) busy.setAttribute('aria-busy', 'true');
+  else if (waiting) { const start = mark(root, state, id); replace(start, closing(start, `]${id}`), parse(pending(s, p, k))); }
   try {
     const [, html] = await render(s, p, k);
     if (state.runs.get(id) !== run) return;
     const start = mark(root, state, id);
     replace(start, closing(start, `]${id}`), parse(html));
-  } catch (error) { reportError(error); }
+  } catch (error) { reportError(error); } finally {
+    if (busy && state.runs.get(id) === run) busy.removeAttribute('aria-busy');
+  }
 }
 
 function stateOf(root) {

@@ -112,3 +112,33 @@ export async function Feed() @{
   assert.equal(pending(['css'], {}, {}), '<p class="loading">Loading css…</p>');
   assert.deepEqual(await render(['css'], {}, {}), [0, '<ul><li>On css</li></ul>']);
 });
+
+test('data-isle-reload="keep" on the element holding the @try keeps the result while the block runs again', async () => {
+  const feed = `import { track } from 'isle';
+import { listPosts } from './posts.server.ts';
+export async function Feed() @{
+  let topic = track('all');
+  <section>
+    <button onClick={() => topic.value = 'css'}>CSS</button>
+    <div class="slot" data-isle-reload="keep">
+      @try {
+        const result = await listPosts({ topic: topic.value });
+        <p>{result.value.length}</p>
+      } @pending {
+        <p class="loading">Loading…</p>
+      }
+    </div>
+  </section>
+}`;
+  const { result } = await compiled(feed);
+  assert.deepEqual(result.diagnostics, []);
+  const { Feed } = await load(result.server.replace(/^import .*\.server\.ts['"];?$/m, ''));
+  // The attribute is the compiler's: the page has @pending in the slot, and no attribute.
+  assert.match(Feed({}, { id: 'f0' }), /<div class="slot"><!--\[0--><p class="loading">Loading…<\/p><!--\]0--><\/div>/);
+  const mod = await load(result.client.Feed.replace(/^import \{ listPosts \} from .*$/m, 'const listPosts = async () => ({ ok: true, value: [] });'));
+  assert.equal(mod.a[0][4], 1);
+  const diagnose = source => compile(source, 'A.tsrx').diagnostics.map(d => d.code);
+  // Only keep, on the element that holds the @try with @pending.
+  assert.deepEqual(diagnose(`export async function A() @{\n <div data-isle-reload="soon">@try { const x = await fetch('/'); <p>{x.status}</p> } @pending { <p/> }</div> }`), ['E_ISLE_RELOAD']);
+  assert.deepEqual(diagnose(`export async function A() @{\n <div data-isle-reload="keep"><section>@try { const x = await fetch('/'); <p>{x.status}</p> } @pending { <p/> }</section></div> }`), ['E_ISLE_RELOAD']);
+});
