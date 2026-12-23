@@ -52,6 +52,8 @@ function declaredIn(fn) {
  *
  * @typedef {{
  *   mode: 'pure' | 'handler',
+ *   await?: boolean,
+ *   actions?: boolean,
  *   loop?: (name: string) => string,
  *   handler?: (binding: Binding & { kind: 'handler' }) => string,
  * }} Context
@@ -114,7 +116,7 @@ export function compileExpr(node, source, env, context, diagnostics) {
       }
       case 'import': out.imports.add(binding.name); return;
       case 'action': {
-        if (context.mode !== 'handler') return fail(id, 'E_ISLE_ACTION_PLACE', `\`${id.name}\` is a server action: give it to a form's \`action\`, or call it in an event handler.`);
+        if (context.mode !== 'handler' && !context.actions) return fail(id, 'E_ISLE_ACTION_PLACE', `\`${id.name}\` is a server action: give it to a form's \`action\`, call it in an event handler, or await it in the block of a @try with @pending.`);
         out.imports.add(binding.name);
         return;
       }
@@ -127,6 +129,7 @@ export function compileExpr(node, source, env, context, diagnostics) {
     }
   };
 
+  let functions = 0;
   const visit = (node, parent, grand, shadows) => {
     if (!node || typeof node !== 'object') return;
     if (Array.isArray(node)) return node.forEach(n => visit(n, parent, grand, shadows));
@@ -135,8 +138,12 @@ export function compileExpr(node, source, env, context, diagnostics) {
     if (FUNCTION.has(node.type)) {
       const inner = [...shadows, declaredIn(node)];
       for (const param of node.params) visitPattern(param, inner);
-      return visit(node.body, node, parent, inner);
+      functions++;
+      visit(node.body, node, parent, inner);
+      functions--;
+      return;
     }
+    if (node.type === 'AwaitExpression' && !functions && !context.await) fail(node, 'E_ISLE_AWAIT', '\`await\` is written in the block of a @try with @pending, in an async component.');
     if (node.type === 'Identifier') {
       const binding = lookup(node.name, shadows);
       if (binding) reference(node, binding, parent, grand);

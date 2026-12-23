@@ -1,6 +1,6 @@
 # ADR 0012: `@try` の非同期の本体を browser で走らせ、`@pending` の領域を予約として検査する
 
-状態: Proposed（2026-12-23）。判断が要る点は「決めること」にまとめた。
+状態: Accepted（2026-12-23）。「決めたこと」は案のとおり。初版の実装は「実装」に書く。
 
 ## 背景
 
@@ -45,13 +45,31 @@ option にする案がある。既定は loader の開始時。
   overflow させるか、内容の大きさの契約（ADR 0003）を書く必要がある。Unknown を verified に変えない。
 - browser での切り替えの時系列（遅い応答、CSS の適用順）は初版では扱わず、状態ごとの比較までとする。
 
-## 決めること
+## 決めたこと
 
-1. **本体をどこで走らせるか。** 案は browser。代わりに request のときに server で描く（SSR）なら、isle に request の
-   ときの描画を足すことになり、今の「build のときに描いた HTML を配る」構成が変わる。
-2. **読み出しの手段。** 案は server action（POST）の再利用。GET の `query` を最初から足す選択もある。
-3. **始める時機の指定の書き方。** 囲む要素の `data-isle-load` か、compiler の option か。
-4. **予約の検査を必須にするか。** `@pending` を持つ region に noshift の契約がなければ、警告にするか、何もしないか。
+1. **本体は browser で走らせる。** request のときに server で描くこと（SSR）はしない。build のときに描いた HTML を配る
+   構成を変えない。
+2. **読み出しは server action（POST）を使う。** GET の `query` は、cache が要る場面が出てから考える。本体は任意の async
+   関数を await してよい。
+3. **始める時機は loader の開始時だけにする。** `visible` などの指定は、書き方を含めて後で決める。
+4. **予約の検査は必須にしない。** noshift の契約を書いたときだけ検査し、ないときに警告は出さない。
+
+## 実装
+
+- `async` の component の `@try` の block は、先頭に `const` の宣言を置き、その初期値で await できる。宣言した名前は
+  block の markup で読める。
+- server と build の HTML は、region の marker の中に `@pending` を描き、root に `data-isle-a` を付ける。block は server
+  で走らないので、action も呼ばれない。async の component は、handler がなくても snapshot を書く。
+- client module は block を描く async 関数を `a` として export する。action はその stub（`?isle=action`）を import する。
+  loader は開始時に `[data-isle-a]` の root ごとに client module を取り、各関数の結果で `@pending` を置き換える。throw
+  したら、それまでに書いた HTML を捨てて `@catch` を描く。event の queue とは別に走るので、event はデータを待たない。
+- 初版では、この region は track を読まない（`E_ISLE_TRY_PENDING_READ`）、他の block の中に置かない
+  （`E_ISLE_TRY_PENDING_PLACE`）、client の子を含まない。await はこの block の宣言だけに書く（`E_ISLE_AWAIT`）。
+  `@pending` は async の component に書き（`E_ISLE_TRY_PENDING`）、async の component はこの `@try` を持つ
+  （`E_ISLE_ASYNC`）。
+- veriss では、block（await した値は不明）、`@pending`、`@catch` がそれぞれ状態になる。後ろの要素に
+  `data-veriss="noshift: …"` を書くと、block が `@pending` より高いところで反例付きの violated になり、高さを固定した
+  枠に入れると verified になる（veriss PR #294 で確かめた）。
 
 ## 入れないもの（初版）
 

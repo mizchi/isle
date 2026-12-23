@@ -1,6 +1,8 @@
 // The browser side of isle. Nothing of a component runs until its first event: then the loader fetches the
 // component's client module and the handler's module together, reads the snapshot the server wrote, runs the
 // handler, and recomputes only the bindings that read a track the handler touched. The setup never runs here.
+// An async component (data-isle-a) is the exception: its client module is fetched when the loader starts, and each of
+// its @try blocks with @pending is rendered in the place of @pending.
 
 /** @typedef {[() => Promise<any>, (() => Promise<any>)[]]} ComponentChunks */
 
@@ -25,6 +27,31 @@ export function start(components, events) {
     delete globalThis.$isle;
     for (const event of early.q) dispatch(event, components);
   }
+  for (const root of document.querySelectorAll('[data-isle-a]')) load(root, components);
+}
+
+// (Not on the root's queue: an event does not wait for the data, and the block reads no track an event writes.)
+async function load(root, components) {
+  try {
+    const state = stateOf(root);
+    const mod = await components[state.name][0]();
+    await Promise.all(mod.a.map(async ([id, render]) => {
+      const [, html] = await render(state.s, state.p, state.k);
+      const start = mark(root, state, id);
+      replace(start, closing(start, `]${id}`), parse(html));
+    }));
+  } catch (error) { reportError(error); }
+}
+
+function stateOf(root) {
+  let state = roots.get(root);
+  if (!state) {
+    const [name, id] = root.getAttribute('data-isle').split(' ');
+    const [s, p, k] = JSON.parse(document.querySelector(`script[data-isle-s="${CSS.escape(id)}"]`).textContent);
+    state = { name, s, p, k, queue: Promise.resolve(), marks: new Map() };
+    roots.set(root, state);
+  }
+  return state;
 }
 
 /**
@@ -50,13 +77,7 @@ function dispatch(event, components) {
 }
 
 function run(root, handler, captures, event, components, submitted) {
-  let state = roots.get(root);
-  if (!state) {
-    const [name, id] = root.getAttribute('data-isle').split(' ');
-    const [s, p, k] = JSON.parse(document.querySelector(`script[data-isle-s="${CSS.escape(id)}"]`).textContent);
-    state = { name, s, p, k, queue: Promise.resolve(), marks: new Map() };
-    roots.set(root, state);
-  }
+  const state = stateOf(root);
   const [client, handlers] = components[state.name];
   // Events on one root run in order, each after the previous one's update.
   state.queue = state.queue.then(async () => {

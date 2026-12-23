@@ -37,13 +37,23 @@ export function Counter({ initial }: { initial: number }) @{
   `const` の値だけ。`const` と track の初期値は server で一度だけ計算し、track を読めない。
 - track は `.value` で読み書きする。書けるのは handler の中だけ。
 - テンプレートは HTML 要素、テキスト、`{式}`、`@if` / `@else if` / `@else`、`@for (…; index i; key k) {} @empty {}`、
-  `@switch`（`@default` はどこに書いても最後に比べる）、`@try { } @catch (e) { }`、同じ module の component、
+  `@switch`（`@default` はどこに書いても最後に比べる）、`@try { } @catch (e) { }`、async の component の
+  `@try { const x = await …; … } @pending { } @catch (e) { }`（下の「読み込み」）、同じ module の component、
   scope 付きの `<style>`。`@try` は block が描画中に throw したら、それまでに書いた HTML を捨てて `@catch` を描く。`<style>` は同じ子の並びとその下を選び、自分を含む要素は選ばない（TSRX の規則）。
 - `data-veriss` は既定で HTML から取り除く。`isle({ contracts: 'keep' })` で残す。
 
-これ以外（`@pending`、`@catch` の reset、`@finally`、spread 属性、`ref`、module 直下の文、setup の
+これ以外（`@catch` の reset、`@finally`、spread 属性、`ref`、module 直下の文、setup の
 他の文）は
 位置付きの診断（`E_ISLE_*`）になり、出力を作りません。
+
+## 読み込み
+
+component を `async function` にすると、`@try` の block の先頭の `const` で await できます（ADR 0012）。
+
+- ページには `@pending` が描かれます。block は server では走らず、browser で loader が始まったときに走り、描いたもの
+  （throw したら `@catch`）で `@pending` を置き換えます。server action を await すると、その stub が POST します。
+- その `@try` は track を読まず、他の block の外に書きます。
+- `@pending` と block で後ろの要素が動かないことは、その要素に `data-veriss="noshift: …"` を書くと veriss が検査します。
 
 ## component の入れ子
 
@@ -266,12 +276,14 @@ track を読む `@if` / `@for` は region になり、server module と client m
 
 2026-12-23 に同じ方法（Node の `zlib.gzipSync`）で測り直すと、新実装の読み込み時の JS は 3,372 B（gzip 1,640）、capture
 script は 331 B でした（client module と handler は同じ）。
+同じ日に async の component の読み込み（ADR 0012）を足した後は 3,657 B（gzip 1,742）です。async の component を
+持たないページも、この 285 B（gzip 102 B）を読み込みます。
 
 新実装の読み込み時の JS は loader 全体で（入れ子の root を飛ばす処理と、溜めた event を流す処理を含む）、旧実装は loader を分けて最初の操作で runtime を取りに行く形です。
 
 ## 未実装
 
-- `@pending`、loading の戦略。
+- `@pending` の block が track を読むこと（変わったら読み直す）、読み込みを始める時機の指定（`visible` など）。
 - server action の policy の宣言、field の名前でなく label でエラーを出すこと（ADR 0011 の「今回入れなかったもの」）。
 - isle 用の型の投影とエディターの支援。今は `@tsrx/react` の投影を借りる（上の「型検査」）。
 - handler は module の取得後に走るので、`event.preventDefault()` は効きません（`submit` だけ loader が止めます）。

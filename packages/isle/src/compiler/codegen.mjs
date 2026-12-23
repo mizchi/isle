@@ -196,7 +196,13 @@ export function generateComponent(component, source, options, diagnostics, world
       }
       case 'JSXFragment': return emitNodes(node.children, ctx);
       case 'JSXElement': return emitElement(node, ctx);
-      case 'JSXIfExpression': case 'JSXForExpression': case 'JSXSwitchExpression': case 'JSXTryExpression': return emitRegion(node, ctx);
+      case 'JSXTryExpression': if (node.pending) return emitAsync(node, ctx);
+      // falls through
+      case 'JSXIfExpression': case 'JSXForExpression': case 'JSXSwitchExpression': return emitRegion(node, ctx);
+      case 'VariableDeclaration':
+        if (hasAwait(node)) awaits = true, fail(node, 'E_ISLE_AWAIT', '`await` is written in the block of a @try with @pending, in an async component.');
+        else fail(node, 'E_ISLE_TRY_STATEMENT', 'A declaration in the template is for the block of a @try with @pending.');
+        return { code: '', deps: new Set(), compiled: [] };
       default:
         fail(node, 'E_ISLE_TEMPLATE', `\`${node.type}\` is not supported in an isle template yet.`);
         return { code: '', deps: new Set(), compiled: [] };
@@ -319,6 +325,49 @@ export function generateComponent(component, source, options, diagnostics, world
     };
   };
 
+  // A @try with @pending (ADR 0012): the page has @pending in its place; the browser runs the block once, when the
+  // loader starts, and puts what it renders there, or @catch where it throws. The block's declarations may await.
+  const asyncRegions = [];
+  let awaits = false;
+  const emitAsync = (node, ctx) => {
+    const none = { code: '', deps: new Set(), compiled: [] };
+    awaits = true;
+    if (!component.async) return fail(node.pending, 'E_ISLE_TRY_PENDING', `\`@pending\` shows while the block awaits: make \`${component.name}\` an async component.`), none;
+    if (!ctx.top) return fail(node, 'E_ISLE_TRY_PENDING_PLACE', 'A @try with @pending loads once, with the page: place it outside @if, @for, @switch and @try.'), none;
+    if (node.finalizer) return fail(node.finalizer, 'E_ISLE_TRY_FINALLY', '`@finally` is not supported yet.'), none;
+    const handler = node.handler;
+    if (handler?.resetParam) return fail(handler.resetParam, 'E_ISLE_TRY_RESET', 'A reset re-renders on demand, which isle does not do yet.'), none;
+    const inner = { ...ctx, top: false, calls: new Set(), boundary: [] };
+    const loops = new Map(ctx.loops), declarations = [], deps = new Set(), compiled = [];
+    const markup = [];
+    for (const statement of node.block.body) {
+      if (statement.type !== 'VariableDeclaration') { markup.push(statement); continue; }
+      if (statement.kind !== 'const') { fail(statement, 'E_ISLE_TRY_STATEMENT', 'Declare the values of the block with `const`.'); continue; }
+      for (const d of statement.declarations) {
+        const init = compileExpr(d.init, source, new Map([...env, ...loops]), { ...pure, await: true, actions: true }, diagnostics);
+        for (const x of depsOf(init)) deps.add(x);
+        compiled.push(init);
+        declarations.push(`const ${renamePattern(d.id, source)}=(${init.code});`);
+        for (const name of patternNames(d.id)) loops.set(name, { kind: 'loop', name });
+      }
+    }
+    const block = emitNodes(markup, { ...inner, loops });
+    const waiting = emitNodes(node.pending.body, inner);
+    const caughtLoops = new Map(ctx.loops);
+    if (handler?.param) for (const name of patternNames(handler.param)) caughtLoops.set(name, { kind: 'loop', name });
+    const caught = handler ? emitNodes(handler.body.body, { ...inner, loops: caughtLoops }) : null;
+    for (const out of [block, waiting, caught]) if (out) for (const d of out.deps) deps.add(d);
+    if (deps.size) return fail(node, 'E_ISLE_TRY_PENDING_READ', 'A @try with @pending renders once, when the page loads: it reads no track.'), none;
+    if (inner.boundary.length) return fail(inner.boundary[0], 'E_ISLE_COMPONENT_REGION', 'A client component inside a @try with @pending is not supported yet; place it outside.'), none;
+    for (const name of inner.calls) { ctx.calls.add(name); needInClient(name, node); }
+    const id = markers++;
+    const body = declarations.join('') + block.code;
+    const param = handler?.param ? renamePattern(handler.param, source) : '$e';
+    asyncRegions.push({ id, fn: `async function $a${id}($S,$P,$K){let $h='',$b=0;${caught ? `try{${body}}catch(${param}){$h='';$b=1;${caught.code}}` : body}return [$b,$h];}` });
+    for (const c of [...compiled, ...block.compiled, ...(caught?.compiled ?? [])]) useInClient(c);
+    return { code: `$h+='<!--[${id}-->';${waiting.code}$h+='<!--]${id}-->';`, deps: new Set(), compiled: waiting.compiled };
+  };
+
   const emitFor = (node, ctx) => {
     const declaration = node.left;
     const pattern = declaration.declarations[0].id;
@@ -423,6 +472,7 @@ export function generateComponent(component, source, options, diagnostics, world
     }
     if (dynamic.length) code += `$h+=${str(` data-isle-b="${dynamic.join(' ')}"`)};`;
     if (isRoot && resumableHere) code += `$h+=' data-isle="${component.name} '+$esc($id)+'"';`;
+    if (isRoot && component.async) code += `$h+=' data-isle-a';`;
     code += `$h+='>';`;
     const children = emitNodes(node.children, form ? { ...ctx, form } : ctx);
     if (VOID.has(tag)) {
@@ -585,6 +635,7 @@ export function generateComponent(component, source, options, diagnostics, world
   const rootCtx = { top: true, loops: new Map(), hashes: [], calls: new Set(), boundary: [] };
   const root = emitElement(component.root, rootCtx);
   flushPending();
+  if (component.async && !awaits) fail(component.node, 'E_ISLE_ASYNC', `\`${component.name}\` is async: it awaits in the block of a @try with @pending, which it does not have.`);
   for (const h of handlers) useInClient(h);
 
   // Derived values the client reads, and what they read in turn.
@@ -606,7 +657,7 @@ export function generateComponent(component, source, options, diagnostics, world
   };
 
   const states = component.setup.filter(v => v.kind === 'state');
-  const resumable = handlers.length > 0;
+  const resumable = handlers.length > 0 || asyncRegions.length > 0;
   const ids = resumable || rootCtx.boundary.length > 0;
   const derivedCode = [...derived].map(([name, c]) => `function $d_${name}($S,$P,$K){return (${c.code});}`).join('\n');
   const regionCode = bindings.filter(b => b.kind === 'if' || b.kind === 'for').map(b => b.fn).join('\n');
@@ -632,6 +683,8 @@ export function generateComponent(component, source, options, diagnostics, world
     regionCode,
     `export const b=[${bindings.map(b => `[${str(b.deps)},${str(b.kind[0])},${b.id},${str(b.attr)},${b.kind === 'if' || b.kind === 'for' ? `$r${b.id}` : b.fn}]`).join(',')}];`,
     `export const w=[${handlers.map(h => str(touches(h.id))).join(',')}];`,
+    ...asyncRegions.map(r => r.fn),
+    asyncRegions.length ? `export const a=[${asyncRegions.map(r => `[${r.id},$a${r.id}]`).join(',')}];` : '',
     [...derived.keys()].length ? `export {${[...derived.keys()].map(n => `$d_${n}`).join(',')}};` : '',
   ].filter(Boolean).join('\n') : null;
 
@@ -652,6 +705,15 @@ export function generateComponent(component, source, options, diagnostics, world
       : null,
   };
   return { server, client, handlers, styles, explain, clientImports: clientRefs.imports, clientComponents: clientRefs.components, imports: allImports };
+}
+
+/** Whether an await is in the node, outside the functions in it. */
+function hasAwait(node) {
+  if (!node || typeof node !== 'object') return false;
+  if (Array.isArray(node)) return node.some(hasAwait);
+  if (node.type === 'AwaitExpression') return true;
+  if (/Function/.test(node.type ?? '')) return false;
+  return Object.entries(node).some(([key, value]) => key !== 'metadata' && key !== 'loc' && hasAwait(value));
 }
 
 /** The loop's pattern with every bound name prefixed, as the template's references to them are. */

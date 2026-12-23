@@ -71,7 +71,7 @@ export function readModule(ast, source, diagnostics) {
 
 function readComponent(fn, source, moduleEnv, fail) {
   const name = fn.id.name;
-  if (fn.async || fn.generator) return fail(fn, 'E_ISLE_COMPONENT', `\`${name}\` is a component; it is neither async nor a generator.`);
+  if (fn.generator) return fail(fn, 'E_ISLE_COMPONENT', `\`${name}\` is a component; it is not a generator.`);
   if (fn.params.length > 1) return fail(fn.params[1], 'E_ISLE_PROPS', 'A component takes one props object.');
   const env = new Map(moduleEnv);
   const props = readProps(fn.params[0], env, fail);
@@ -93,7 +93,7 @@ function readComponent(fn, source, moduleEnv, fail) {
   if (root?.type !== 'JSXElement' || !/^[a-z]/.test(root.openingElement.name.name ?? '')) {
     return fail(root ?? fn, 'E_ISLE_ROOT', `\`${name}\` renders one HTML element at its root.`);
   }
-  return { name, node: fn, props, setup, named, env, root };
+  return { name, node: fn, props, setup, named, env, root, async: fn.async };
 }
 
 /** @returns {PropsParam} */

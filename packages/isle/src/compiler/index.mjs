@@ -101,7 +101,7 @@ export function compile(source, filename, options = {}) {
     const names = new Set(used);
     for (const name of embedded) for (const i of byName.get(name).imports) names.add(i);
     return strip([
-      ...userImports.filter(i => !i.server && i.specifiers.some(s => names.has(s))).map(i => source.slice(i.node.start, i.node.end)),
+      ...userImports.filter(i => i.specifiers.some(s => names.has(s))).map(i => (i.server ? actionImport(i, names) : source.slice(i.node.start, i.node.end))),
       ...[...foreign].map(([local, f]) => `import { ${f.name} as ${local} } from ${JSON.stringify(`${f.from}?isle=pure&c=${f.name}`)};`),
       code,
       ...[...embedded].map(name => byName.get(name).server.replace(/^export function /m, 'function ')),
@@ -124,10 +124,8 @@ export function compile(source, filename, options = {}) {
       for (const call of h.calls) lines.push(`import $h${call} from ${JSON.stringify(handlerModuleId(component.name, call))};`);
       for (const i of userImports) {
         if (!i.specifiers.some(s => h.imports.has(s))) continue;
-        // An action comes as the stub that posts to it: its module stays on the server.
         if (!i.server) { lines.push(source.slice(i.node.start, i.node.end)); continue; }
-        const used = i.names.filter(n => h.imports.has(n.local));
-        lines.push(`import { ${used.map(n => (n.imported === n.local ? n.local : `${n.imported ?? 'default'} as ${n.local}`)).join(', ')} } from ${JSON.stringify(`${i.from}?isle=action&n=${used.map(n => n.imported ?? 'default').join(',')}`)};`);
+        lines.push(actionImport(i, h.imports));
       }
       lines.push(`export default function($S,$P,$K,$C,...a){return ${h.code}(...a);}`);
       return { id: h.id, name: h.name, event: h.event, code: strip(lines.join('\n')) };
@@ -162,6 +160,12 @@ export function resumableFrom(result, mounted) {
 
 const isTsrx = from => from.endsWith('.tsrx');
 
+// An action comes to the browser as the stub that posts to it: its module stays on the server.
+function actionImport(i, names) {
+  const used = i.names.filter(n => names.has(n.local));
+  return `import { ${used.map(n => (n.imported === n.local ? n.local : `${n.imported ?? 'default'} as ${n.local}`)).join(', ')} } from ${JSON.stringify(`${i.from}?isle=action&n=${used.map(n => n.imported ?? 'default').join(',')}`)};`;
+}
+
 /** The components a module imports from .tsrx modules, by local name, with what those modules say of them. */
 function readImported(imports, modules, source, diagnostics) {
   /** @type {Map<string, ImportedComponent>} */
@@ -191,7 +195,8 @@ function readImported(imports, modules, source, diagnostics) {
 function readWorld(components, imported, source, diagnostics) {
   const byName = new Map(components.map(c => [c.name, c]));
   const calls = new Map(components.map(c => [c.name, tagsIn(c.root)]));
-  const handlers = new Map(components.map(c => [c.name, c.named.length > 0 || hasEvent(c.root)]));
+  // (An async component resumes too: the browser renders its @try with @pending.)
+  const handlers = new Map(components.map(c => [c.name, c.async || c.named.length > 0 || hasEvent(c.root)]));
   const state = new Map();
   const visit = (name, path) => {
     if (state.get(name) === 'done' || !byName.has(name)) return;
