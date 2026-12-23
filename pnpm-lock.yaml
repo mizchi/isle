@@ -264,20 +264,20 @@ importers:
         specifier: 0.144.0
         version: 0.144.0
       veriss:
-        specifier: github:mizchi/veriss#b868b224fa36879921e5c4228a8f315aca2c3e6e&path:packages/veriss
-        version: https://codeload.github.com/mizchi/veriss/tar.gz/b868b224fa36879921e5c4228a8f315aca2c3e6e#path:packages/veriss
+        specifier: github:mizchi/veriss#df9b0fbd1714a5d2d535ea6bb68ef28520b2df12&path:packages/veriss
+        version: https://codeload.github.com/mizchi/veriss/tar.gz/df9b0fbd1714a5d2d535ea6bb68ef28520b2df12#path:packages/veriss
       veriss-adapter-core:
-        specifier: github:mizchi/veriss#b868b224fa36879921e5c4228a8f315aca2c3e6e&path:packages/adapter-core
-        version: https://codeload.github.com/mizchi/veriss/tar.gz/b868b224fa36879921e5c4228a8f315aca2c3e6e#path:packages/adapter-core(veriss@https://codeload.github.com/mizchi/veriss/tar.gz/b868b224fa36879921e5c4228a8f315aca2c3e6e#path:packages/veriss)
+        specifier: github:mizchi/veriss#df9b0fbd1714a5d2d535ea6bb68ef28520b2df12&path:packages/adapter-core
+        version: https://codeload.github.com/mizchi/veriss/tar.gz/df9b0fbd1714a5d2d535ea6bb68ef28520b2df12#path:packages/adapter-core(veriss@https://codeload.github.com/mizchi/veriss/tar.gz/df9b0fbd1714a5d2d535ea6bb68ef28520b2df12#path:packages/veriss)
       veriss-react:
-        specifier: github:mizchi/veriss#b868b224fa36879921e5c4228a8f315aca2c3e6e&path:packages/react-adapter
-        version: https://codeload.github.com/mizchi/veriss/tar.gz/b868b224fa36879921e5c4228a8f315aca2c3e6e#path:packages/react-adapter(veriss-adapter-core@https://codeload.github.com/mizchi/veriss/tar.gz/b868b224fa36879921e5c4228a8f315aca2c3e6e#path:packages/adapter-core(veriss@https://codeload.github.com/mizchi/veriss/tar.gz/b868b224fa36879921e5c4228a8f315aca2c3e6e#path:packages/veriss))(veriss@https://codeload.github.com/mizchi/veriss/tar.gz/b868b224fa36879921e5c4228a8f315aca2c3e6e#path:packages/veriss)
+        specifier: github:mizchi/veriss#df9b0fbd1714a5d2d535ea6bb68ef28520b2df12&path:packages/react-adapter
+        version: https://codeload.github.com/mizchi/veriss/tar.gz/df9b0fbd1714a5d2d535ea6bb68ef28520b2df12#path:packages/react-adapter(veriss-adapter-core@https://codeload.github.com/mizchi/veriss/tar.gz/df9b0fbd1714a5d2d535ea6bb68ef28520b2df12#path:packages/adapter-core(veriss@https://codeload.github.com/mizchi/veriss/tar.gz/df9b0fbd1714a5d2d535ea6bb68ef28520b2df12#path:packages/veriss))(veriss@https://codeload.github.com/mizchi/veriss/tar.gz/df9b0fbd1714a5d2d535ea6bb68ef28520b2df12#path:packages/veriss)
       veriss-solid:
-        specifier: github:mizchi/veriss#b868b224fa36879921e5c4228a8f315aca2c3e6e&path:packages/solid-adapter
-        version: https://codeload.github.com/mizchi/veriss/tar.gz/b868b224fa36879921e5c4228a8f315aca2c3e6e#path:packages/solid-adapter(veriss-adapter-core@https://codeload.github.com/mizchi/veriss/tar.gz/b868b224fa36879921e5c4228a8f315aca2c3e6e#path:packages/adapter-core(veriss@https://codeload.github.com/mizchi/veriss/tar.gz/b868b224fa36879921e5c4228a8f315aca2c3e6e#path:packages/veriss))(veriss-react@https://codeload.github.com/mizchi/veriss/tar.gz/b868b224fa36879921e5c4228a8f315aca2c3e6e#path:packages/react-adapter(veriss-adapter-core@https://codeload.github.com/mizchi/veriss/tar.gz/b868b224fa36879921e5c4228a8f315aca2c3e6e#path:packages/adapter-core(veriss@https://codeload.github.com/mizchi/veriss/tar.gz/b868b224fa36879921e5c4228a8f315aca2c3e6e#path:packages/veriss))(veriss@https://codeload.github.com/mizchi/veriss/tar.gz/b868b224fa36879921e5c4228a8f315aca2c3e6e#path:packages/veriss))(veriss@https://codeload.github.com/mizchi/veriss/tar.gz/b868b224fa36879921e5c4228a8f315aca2c3e6e#path:packages/veriss)
+        specifier: github:mizchi/veriss#df9b0fbd1714a5d2d535ea6bb68ef28520b2df12&path:packages/solid-adapter
+        version: https://codeload.github.com/mizchi/veriss/tar.gz/df9b0fbd1714a5d2d535ea6bb68ef28520b2df12#path:packages/solid-adapter(veriss-adapter-core@https://codeload.github.com/mizchi/veriss/tar.gz/df9b0fbd1714a5d2d535ea6bb68ef28520b2df12#path:packages/adapter-core(veriss@https://codeload.github.com/mizchi/veriss/tar.gz/df9b0fbd1714a5d2d535ea6bb68ef28520b2df12#path:packages/veriss))(veriss-react@https://codeload.github.com/mizchi/veriss/tar.gz/df9b0fbd1714a5d2d535ea6bb68ef28520b2df12#path:packages/react-adapter(veriss-adapter-core@https://codeload.github.com/mizchi/veriss/tar.gz/df9b0fbd1714a5d2d535ea6bb68ef28520b2df12#path:packages/adapter-core(veriss@https://codeload.github.com/mizchi/veriss/tar.gz/df9b0fbd1714a5d2d535ea6bb68ef28520b2df12#path:packages/veriss))(veriss@https://codeload.github.com/mizchi/veriss/tar.gz/df9b0fbd1714a5d2d535ea6bb68ef28520b2df12#path:packages/veriss))(veriss@https://codeload.github.com/mizchi/veriss/tar.gz/df9b0fbd1714a5d2d535ea6bb68ef28520b2df12#path:packages/veriss)
       veriss-tsrx:
-        specifier: github:mizchi/veriss#b868b224fa36879921e5c4228a8f315aca2c3e6e&path:packages/tsrx-adapter
-        version: https://codeload.github.com/mizchi/veriss/tar.gz/b868b224fa36879921e5c4228a8f315aca2c3e6e#path:packages/tsrx-adapter(7fe9c739857573b8cfdea8611f06418f)
+        specifier: github:mizchi/veriss#df9b0fbd1714a5d2d535ea6bb68ef28520b2df12&path:packages/tsrx-adapter
+        version: https://codeload.github.com/mizchi/veriss/tar.gz/df9b0fbd1714a5d2d535ea6bb68ef28520b2df12#path:packages/tsrx-adapter(faf51050cbacfbaf3da8fab3a1dde877)
       vite:
         specifier: ^8.3.5
         version: 8.3.5(esbuild@0.28.2)
@@ -2053,23 +2053,23 @@ packages:
     peerDependencies:
       browserslist: '>= 4.21.0'
 
-  veriss-adapter-core@https://codeload.github.com/mizchi/veriss/tar.gz/b868b224fa36879921e5c4228a8f315aca2c3e6e#path:packages/adapter-core:
-    resolution: {gitHosted: true, integrity: sha512-qh9vrevPu3ku7VT1YYLX5qiyb3gZnnFSga13MAgAbyFUihZVt1Os2bwLSXazfzjI27tMUknc2P4LANh6c9DiBA==, path: packages/adapter-core, tarball: https://codeload.github.com/mizchi/veriss/tar.gz/b868b224fa36879921e5c4228a8f315aca2c3e6e}
+  veriss-adapter-core@https://codeload.github.com/mizchi/veriss/tar.gz/df9b0fbd1714a5d2d535ea6bb68ef28520b2df12#path:packages/adapter-core:
+    resolution: {gitHosted: true, integrity: sha512-WMubrJEW36EJChSE+sldbzXtud0ZtofsP6atkdHZZwcAqtvgTWut+SIBgh+wIYY19MfJ3oxRllRkEadY9v9+Fw==, path: packages/adapter-core, tarball: https://codeload.github.com/mizchi/veriss/tar.gz/df9b0fbd1714a5d2d535ea6bb68ef28520b2df12}
     version: 0.3.1
     engines: {node: '>=24'}
     peerDependencies:
       veriss: ^0.3.1
 
-  veriss-react@https://codeload.github.com/mizchi/veriss/tar.gz/b868b224fa36879921e5c4228a8f315aca2c3e6e#path:packages/react-adapter:
-    resolution: {gitHosted: true, integrity: sha512-qh9vrevPu3ku7VT1YYLX5qiyb3gZnnFSga13MAgAbyFUihZVt1Os2bwLSXazfzjI27tMUknc2P4LANh6c9DiBA==, path: packages/react-adapter, tarball: https://codeload.github.com/mizchi/veriss/tar.gz/b868b224fa36879921e5c4228a8f315aca2c3e6e}
+  veriss-react@https://codeload.github.com/mizchi/veriss/tar.gz/df9b0fbd1714a5d2d535ea6bb68ef28520b2df12#path:packages/react-adapter:
+    resolution: {gitHosted: true, integrity: sha512-WMubrJEW36EJChSE+sldbzXtud0ZtofsP6atkdHZZwcAqtvgTWut+SIBgh+wIYY19MfJ3oxRllRkEadY9v9+Fw==, path: packages/react-adapter, tarball: https://codeload.github.com/mizchi/veriss/tar.gz/df9b0fbd1714a5d2d535ea6bb68ef28520b2df12}
     version: 0.3.1
     engines: {node: '>=24'}
     peerDependencies:
       veriss: ^0.3.1
       veriss-adapter-core: ^0.3.1
 
-  veriss-solid@https://codeload.github.com/mizchi/veriss/tar.gz/b868b224fa36879921e5c4228a8f315aca2c3e6e#path:packages/solid-adapter:
-    resolution: {gitHosted: true, integrity: sha512-qh9vrevPu3ku7VT1YYLX5qiyb3gZnnFSga13MAgAbyFUihZVt1Os2bwLSXazfzjI27tMUknc2P4LANh6c9DiBA==, path: packages/solid-adapter, tarball: https://codeload.github.com/mizchi/veriss/tar.gz/b868b224fa36879921e5c4228a8f315aca2c3e6e}
+  veriss-solid@https://codeload.github.com/mizchi/veriss/tar.gz/df9b0fbd1714a5d2d535ea6bb68ef28520b2df12#path:packages/solid-adapter:
+    resolution: {gitHosted: true, integrity: sha512-WMubrJEW36EJChSE+sldbzXtud0ZtofsP6atkdHZZwcAqtvgTWut+SIBgh+wIYY19MfJ3oxRllRkEadY9v9+Fw==, path: packages/solid-adapter, tarball: https://codeload.github.com/mizchi/veriss/tar.gz/df9b0fbd1714a5d2d535ea6bb68ef28520b2df12}
     version: 0.3.1
     engines: {node: '>=24'}
     hasBin: true
@@ -2078,8 +2078,8 @@ packages:
       veriss-adapter-core: ^0.3.1
       veriss-react: ^0.3.1
 
-  veriss-tsrx@https://codeload.github.com/mizchi/veriss/tar.gz/b868b224fa36879921e5c4228a8f315aca2c3e6e#path:packages/tsrx-adapter:
-    resolution: {gitHosted: true, integrity: sha512-qh9vrevPu3ku7VT1YYLX5qiyb3gZnnFSga13MAgAbyFUihZVt1Os2bwLSXazfzjI27tMUknc2P4LANh6c9DiBA==, path: packages/tsrx-adapter, tarball: https://codeload.github.com/mizchi/veriss/tar.gz/b868b224fa36879921e5c4228a8f315aca2c3e6e}
+  veriss-tsrx@https://codeload.github.com/mizchi/veriss/tar.gz/df9b0fbd1714a5d2d535ea6bb68ef28520b2df12#path:packages/tsrx-adapter:
+    resolution: {gitHosted: true, integrity: sha512-WMubrJEW36EJChSE+sldbzXtud0ZtofsP6atkdHZZwcAqtvgTWut+SIBgh+wIYY19MfJ3oxRllRkEadY9v9+Fw==, path: packages/tsrx-adapter, tarball: https://codeload.github.com/mizchi/veriss/tar.gz/df9b0fbd1714a5d2d535ea6bb68ef28520b2df12}
     version: 0.3.1
     engines: {node: '>=24'}
     hasBin: true
@@ -2089,8 +2089,8 @@ packages:
       veriss-react: ^0.3.1
       veriss-solid: ^0.3.1
 
-  veriss@https://codeload.github.com/mizchi/veriss/tar.gz/b868b224fa36879921e5c4228a8f315aca2c3e6e#path:packages/veriss:
-    resolution: {gitHosted: true, integrity: sha512-qh9vrevPu3ku7VT1YYLX5qiyb3gZnnFSga13MAgAbyFUihZVt1Os2bwLSXazfzjI27tMUknc2P4LANh6c9DiBA==, path: packages/veriss, tarball: https://codeload.github.com/mizchi/veriss/tar.gz/b868b224fa36879921e5c4228a8f315aca2c3e6e}
+  veriss@https://codeload.github.com/mizchi/veriss/tar.gz/df9b0fbd1714a5d2d535ea6bb68ef28520b2df12#path:packages/veriss:
+    resolution: {gitHosted: true, integrity: sha512-WMubrJEW36EJChSE+sldbzXtud0ZtofsP6atkdHZZwcAqtvgTWut+SIBgh+wIYY19MfJ3oxRllRkEadY9v9+Fw==, path: packages/veriss, tarball: https://codeload.github.com/mizchi/veriss/tar.gz/df9b0fbd1714a5d2d535ea6bb68ef28520b2df12}
     version: 0.3.1
     engines: {node: '>=24'}
     hasBin: true
@@ -3655,43 +3655,43 @@ snapshots:
       escalade: 3.2.0
       picocolors: 1.1.1
 
-  veriss-adapter-core@https://codeload.github.com/mizchi/veriss/tar.gz/b868b224fa36879921e5c4228a8f315aca2c3e6e#path:packages/adapter-core(veriss@https://codeload.github.com/mizchi/veriss/tar.gz/b868b224fa36879921e5c4228a8f315aca2c3e6e#path:packages/veriss):
+  veriss-adapter-core@https://codeload.github.com/mizchi/veriss/tar.gz/df9b0fbd1714a5d2d535ea6bb68ef28520b2df12#path:packages/adapter-core(veriss@https://codeload.github.com/mizchi/veriss/tar.gz/df9b0fbd1714a5d2d535ea6bb68ef28520b2df12#path:packages/veriss):
     dependencies:
       parse5: 8.0.1
       postcss: 8.5.32
-      veriss: https://codeload.github.com/mizchi/veriss/tar.gz/b868b224fa36879921e5c4228a8f315aca2c3e6e#path:packages/veriss
+      veriss: https://codeload.github.com/mizchi/veriss/tar.gz/df9b0fbd1714a5d2d535ea6bb68ef28520b2df12#path:packages/veriss
 
-  veriss-react@https://codeload.github.com/mizchi/veriss/tar.gz/b868b224fa36879921e5c4228a8f315aca2c3e6e#path:packages/react-adapter(veriss-adapter-core@https://codeload.github.com/mizchi/veriss/tar.gz/b868b224fa36879921e5c4228a8f315aca2c3e6e#path:packages/adapter-core(veriss@https://codeload.github.com/mizchi/veriss/tar.gz/b868b224fa36879921e5c4228a8f315aca2c3e6e#path:packages/veriss))(veriss@https://codeload.github.com/mizchi/veriss/tar.gz/b868b224fa36879921e5c4228a8f315aca2c3e6e#path:packages/veriss):
+  veriss-react@https://codeload.github.com/mizchi/veriss/tar.gz/df9b0fbd1714a5d2d535ea6bb68ef28520b2df12#path:packages/react-adapter(veriss-adapter-core@https://codeload.github.com/mizchi/veriss/tar.gz/df9b0fbd1714a5d2d535ea6bb68ef28520b2df12#path:packages/adapter-core(veriss@https://codeload.github.com/mizchi/veriss/tar.gz/df9b0fbd1714a5d2d535ea6bb68ef28520b2df12#path:packages/veriss))(veriss@https://codeload.github.com/mizchi/veriss/tar.gz/df9b0fbd1714a5d2d535ea6bb68ef28520b2df12#path:packages/veriss):
     dependencies:
       '@babel/parser': 7.29.12
       html-element-attributes: 3.5.0
       postcss: 8.5.32
       svg-element-attributes: 2.2.0
-      veriss: https://codeload.github.com/mizchi/veriss/tar.gz/b868b224fa36879921e5c4228a8f315aca2c3e6e#path:packages/veriss
-      veriss-adapter-core: https://codeload.github.com/mizchi/veriss/tar.gz/b868b224fa36879921e5c4228a8f315aca2c3e6e#path:packages/adapter-core(veriss@https://codeload.github.com/mizchi/veriss/tar.gz/b868b224fa36879921e5c4228a8f315aca2c3e6e#path:packages/veriss)
+      veriss: https://codeload.github.com/mizchi/veriss/tar.gz/df9b0fbd1714a5d2d535ea6bb68ef28520b2df12#path:packages/veriss
+      veriss-adapter-core: https://codeload.github.com/mizchi/veriss/tar.gz/df9b0fbd1714a5d2d535ea6bb68ef28520b2df12#path:packages/adapter-core(veriss@https://codeload.github.com/mizchi/veriss/tar.gz/df9b0fbd1714a5d2d535ea6bb68ef28520b2df12#path:packages/veriss)
 
-  veriss-solid@https://codeload.github.com/mizchi/veriss/tar.gz/b868b224fa36879921e5c4228a8f315aca2c3e6e#path:packages/solid-adapter(veriss-adapter-core@https://codeload.github.com/mizchi/veriss/tar.gz/b868b224fa36879921e5c4228a8f315aca2c3e6e#path:packages/adapter-core(veriss@https://codeload.github.com/mizchi/veriss/tar.gz/b868b224fa36879921e5c4228a8f315aca2c3e6e#path:packages/veriss))(veriss-react@https://codeload.github.com/mizchi/veriss/tar.gz/b868b224fa36879921e5c4228a8f315aca2c3e6e#path:packages/react-adapter(veriss-adapter-core@https://codeload.github.com/mizchi/veriss/tar.gz/b868b224fa36879921e5c4228a8f315aca2c3e6e#path:packages/adapter-core(veriss@https://codeload.github.com/mizchi/veriss/tar.gz/b868b224fa36879921e5c4228a8f315aca2c3e6e#path:packages/veriss))(veriss@https://codeload.github.com/mizchi/veriss/tar.gz/b868b224fa36879921e5c4228a8f315aca2c3e6e#path:packages/veriss))(veriss@https://codeload.github.com/mizchi/veriss/tar.gz/b868b224fa36879921e5c4228a8f315aca2c3e6e#path:packages/veriss):
+  veriss-solid@https://codeload.github.com/mizchi/veriss/tar.gz/df9b0fbd1714a5d2d535ea6bb68ef28520b2df12#path:packages/solid-adapter(veriss-adapter-core@https://codeload.github.com/mizchi/veriss/tar.gz/df9b0fbd1714a5d2d535ea6bb68ef28520b2df12#path:packages/adapter-core(veriss@https://codeload.github.com/mizchi/veriss/tar.gz/df9b0fbd1714a5d2d535ea6bb68ef28520b2df12#path:packages/veriss))(veriss-react@https://codeload.github.com/mizchi/veriss/tar.gz/df9b0fbd1714a5d2d535ea6bb68ef28520b2df12#path:packages/react-adapter(veriss-adapter-core@https://codeload.github.com/mizchi/veriss/tar.gz/df9b0fbd1714a5d2d535ea6bb68ef28520b2df12#path:packages/adapter-core(veriss@https://codeload.github.com/mizchi/veriss/tar.gz/df9b0fbd1714a5d2d535ea6bb68ef28520b2df12#path:packages/veriss))(veriss@https://codeload.github.com/mizchi/veriss/tar.gz/df9b0fbd1714a5d2d535ea6bb68ef28520b2df12#path:packages/veriss))(veriss@https://codeload.github.com/mizchi/veriss/tar.gz/df9b0fbd1714a5d2d535ea6bb68ef28520b2df12#path:packages/veriss):
     dependencies:
-      veriss: https://codeload.github.com/mizchi/veriss/tar.gz/b868b224fa36879921e5c4228a8f315aca2c3e6e#path:packages/veriss
-      veriss-adapter-core: https://codeload.github.com/mizchi/veriss/tar.gz/b868b224fa36879921e5c4228a8f315aca2c3e6e#path:packages/adapter-core(veriss@https://codeload.github.com/mizchi/veriss/tar.gz/b868b224fa36879921e5c4228a8f315aca2c3e6e#path:packages/veriss)
-      veriss-react: https://codeload.github.com/mizchi/veriss/tar.gz/b868b224fa36879921e5c4228a8f315aca2c3e6e#path:packages/react-adapter(veriss-adapter-core@https://codeload.github.com/mizchi/veriss/tar.gz/b868b224fa36879921e5c4228a8f315aca2c3e6e#path:packages/adapter-core(veriss@https://codeload.github.com/mizchi/veriss/tar.gz/b868b224fa36879921e5c4228a8f315aca2c3e6e#path:packages/veriss))(veriss@https://codeload.github.com/mizchi/veriss/tar.gz/b868b224fa36879921e5c4228a8f315aca2c3e6e#path:packages/veriss)
+      veriss: https://codeload.github.com/mizchi/veriss/tar.gz/df9b0fbd1714a5d2d535ea6bb68ef28520b2df12#path:packages/veriss
+      veriss-adapter-core: https://codeload.github.com/mizchi/veriss/tar.gz/df9b0fbd1714a5d2d535ea6bb68ef28520b2df12#path:packages/adapter-core(veriss@https://codeload.github.com/mizchi/veriss/tar.gz/df9b0fbd1714a5d2d535ea6bb68ef28520b2df12#path:packages/veriss)
+      veriss-react: https://codeload.github.com/mizchi/veriss/tar.gz/df9b0fbd1714a5d2d535ea6bb68ef28520b2df12#path:packages/react-adapter(veriss-adapter-core@https://codeload.github.com/mizchi/veriss/tar.gz/df9b0fbd1714a5d2d535ea6bb68ef28520b2df12#path:packages/adapter-core(veriss@https://codeload.github.com/mizchi/veriss/tar.gz/df9b0fbd1714a5d2d535ea6bb68ef28520b2df12#path:packages/veriss))(veriss@https://codeload.github.com/mizchi/veriss/tar.gz/df9b0fbd1714a5d2d535ea6bb68ef28520b2df12#path:packages/veriss)
 
-  veriss-tsrx@https://codeload.github.com/mizchi/veriss/tar.gz/b868b224fa36879921e5c4228a8f315aca2c3e6e#path:packages/tsrx-adapter(7fe9c739857573b8cfdea8611f06418f):
+  veriss-tsrx@https://codeload.github.com/mizchi/veriss/tar.gz/df9b0fbd1714a5d2d535ea6bb68ef28520b2df12#path:packages/tsrx-adapter(faf51050cbacfbaf3da8fab3a1dde877):
     dependencies:
       '@babel/parser': 7.29.12
       '@jridgewell/sourcemap-codec': 1.6.0
       '@tsrx/core': 0.13.3
       '@tsrx/solid': 0.4.21(@solidjs/web@2.0.0-rc.3(solid-js@2.0.0-rc.3))(solid-js@2.0.0-rc.3)
-      veriss: https://codeload.github.com/mizchi/veriss/tar.gz/b868b224fa36879921e5c4228a8f315aca2c3e6e#path:packages/veriss
-      veriss-adapter-core: https://codeload.github.com/mizchi/veriss/tar.gz/b868b224fa36879921e5c4228a8f315aca2c3e6e#path:packages/adapter-core(veriss@https://codeload.github.com/mizchi/veriss/tar.gz/b868b224fa36879921e5c4228a8f315aca2c3e6e#path:packages/veriss)
-      veriss-react: https://codeload.github.com/mizchi/veriss/tar.gz/b868b224fa36879921e5c4228a8f315aca2c3e6e#path:packages/react-adapter(veriss-adapter-core@https://codeload.github.com/mizchi/veriss/tar.gz/b868b224fa36879921e5c4228a8f315aca2c3e6e#path:packages/adapter-core(veriss@https://codeload.github.com/mizchi/veriss/tar.gz/b868b224fa36879921e5c4228a8f315aca2c3e6e#path:packages/veriss))(veriss@https://codeload.github.com/mizchi/veriss/tar.gz/b868b224fa36879921e5c4228a8f315aca2c3e6e#path:packages/veriss)
-      veriss-solid: https://codeload.github.com/mizchi/veriss/tar.gz/b868b224fa36879921e5c4228a8f315aca2c3e6e#path:packages/solid-adapter(veriss-adapter-core@https://codeload.github.com/mizchi/veriss/tar.gz/b868b224fa36879921e5c4228a8f315aca2c3e6e#path:packages/adapter-core(veriss@https://codeload.github.com/mizchi/veriss/tar.gz/b868b224fa36879921e5c4228a8f315aca2c3e6e#path:packages/veriss))(veriss-react@https://codeload.github.com/mizchi/veriss/tar.gz/b868b224fa36879921e5c4228a8f315aca2c3e6e#path:packages/react-adapter(veriss-adapter-core@https://codeload.github.com/mizchi/veriss/tar.gz/b868b224fa36879921e5c4228a8f315aca2c3e6e#path:packages/adapter-core(veriss@https://codeload.github.com/mizchi/veriss/tar.gz/b868b224fa36879921e5c4228a8f315aca2c3e6e#path:packages/veriss))(veriss@https://codeload.github.com/mizchi/veriss/tar.gz/b868b224fa36879921e5c4228a8f315aca2c3e6e#path:packages/veriss))(veriss@https://codeload.github.com/mizchi/veriss/tar.gz/b868b224fa36879921e5c4228a8f315aca2c3e6e#path:packages/veriss)
+      veriss: https://codeload.github.com/mizchi/veriss/tar.gz/df9b0fbd1714a5d2d535ea6bb68ef28520b2df12#path:packages/veriss
+      veriss-adapter-core: https://codeload.github.com/mizchi/veriss/tar.gz/df9b0fbd1714a5d2d535ea6bb68ef28520b2df12#path:packages/adapter-core(veriss@https://codeload.github.com/mizchi/veriss/tar.gz/df9b0fbd1714a5d2d535ea6bb68ef28520b2df12#path:packages/veriss)
+      veriss-react: https://codeload.github.com/mizchi/veriss/tar.gz/df9b0fbd1714a5d2d535ea6bb68ef28520b2df12#path:packages/react-adapter(veriss-adapter-core@https://codeload.github.com/mizchi/veriss/tar.gz/df9b0fbd1714a5d2d535ea6bb68ef28520b2df12#path:packages/adapter-core(veriss@https://codeload.github.com/mizchi/veriss/tar.gz/df9b0fbd1714a5d2d535ea6bb68ef28520b2df12#path:packages/veriss))(veriss@https://codeload.github.com/mizchi/veriss/tar.gz/df9b0fbd1714a5d2d535ea6bb68ef28520b2df12#path:packages/veriss)
+      veriss-solid: https://codeload.github.com/mizchi/veriss/tar.gz/df9b0fbd1714a5d2d535ea6bb68ef28520b2df12#path:packages/solid-adapter(veriss-adapter-core@https://codeload.github.com/mizchi/veriss/tar.gz/df9b0fbd1714a5d2d535ea6bb68ef28520b2df12#path:packages/adapter-core(veriss@https://codeload.github.com/mizchi/veriss/tar.gz/df9b0fbd1714a5d2d535ea6bb68ef28520b2df12#path:packages/veriss))(veriss-react@https://codeload.github.com/mizchi/veriss/tar.gz/df9b0fbd1714a5d2d535ea6bb68ef28520b2df12#path:packages/react-adapter(veriss-adapter-core@https://codeload.github.com/mizchi/veriss/tar.gz/df9b0fbd1714a5d2d535ea6bb68ef28520b2df12#path:packages/adapter-core(veriss@https://codeload.github.com/mizchi/veriss/tar.gz/df9b0fbd1714a5d2d535ea6bb68ef28520b2df12#path:packages/veriss))(veriss@https://codeload.github.com/mizchi/veriss/tar.gz/df9b0fbd1714a5d2d535ea6bb68ef28520b2df12#path:packages/veriss))(veriss@https://codeload.github.com/mizchi/veriss/tar.gz/df9b0fbd1714a5d2d535ea6bb68ef28520b2df12#path:packages/veriss)
     transitivePeerDependencies:
       - '@solidjs/web'
       - '@typescript-eslint/types'
       - solid-js
 
-  veriss@https://codeload.github.com/mizchi/veriss/tar.gz/b868b224fa36879921e5c4228a8f315aca2c3e6e#path:packages/veriss:
+  veriss@https://codeload.github.com/mizchi/veriss/tar.gz/df9b0fbd1714a5d2d535ea6bb68ef28520b2df12#path:packages/veriss:
     dependencies:
       css-tree: 3.2.1
       parse5: 8.0.1

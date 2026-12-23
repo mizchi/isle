@@ -106,7 +106,7 @@ test('the examples are verified, children in the same module included', async ()
     const mounts = compile(source, path).explain.map(e => ({ component: e.name }));
     return checkWithVeriss({ file: path, source, mounts });
   };
-  for (const path of ['counter/Counter.tsrx', 'list/List.tsrx', 'choice/Choice.tsrx', 'resume/Resume.tsrx', 'nested/Nested.tsrx', 'newsletter/Newsletter.tsrx']) {
+  for (const path of ['counter/Counter.tsrx', 'list/List.tsrx', 'choice/Choice.tsrx', 'resume/Resume.tsrx', 'nested/Nested.tsrx', 'newsletter/Newsletter.tsrx', 'feed/Feed.tsrx']) {
     const verdict = await verdictOf(path);
     assert.equal(verdict.status, 'verified', `${path}\n${verdict.report}`);
   }

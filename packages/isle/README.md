@@ -201,8 +201,10 @@ E_LAYOUT_NOSHIFT）。nested（同じ module の子 component）も verified で
 義務は Page の側で検査されます。2026-12-23 の時点で、modules の Page は verified です（veriss を 99ffed41 に上げて
 Unknown がなくなりました。どの変更で消えたかは切り分けていません）。inbox（別の module の Stat を noshift の toolbar に
 置く）も verified です。親の `list-style: none` が、list item を持たない子への差として Unknown になっていたのを、veriss の
-93218ef3 で直しました（Stat を 480px の列に広げた対照は violated）。children の Page は Unknown です。Frame の高さを Page が知らないこと、
-Toggle が children を grid の item として受けること、Toggle の要約が背景を知らないことが理由です。
+93218ef3 で直しました（Stat を 480px の列に広げた対照は violated）。children の Page も、veriss を df9b0fbd に上げて verified になりました。Toggle は children を grid の item として受け、
+`grid-template-columns: minmax(0, 1fr)` で列の幅を item に依らないものにしています（veriss の #293。この宣言を外すと
+Unknown に戻ります）。feed（ADR 0012）も verified です。`@pending` の後ろの段落の noshift は、`@try` を高さ固定の枠に
+入れて保っています（枠を外すと E_LAYOUT_NOSHIFT）。
 veriss が判定できるように、操作の行は inline に並べず grid にしています（inline の行は font なしでは baseline が
 分からず Unknown になります）。
 
@@ -229,6 +231,8 @@ veriss が判定できるように、操作の行は inline に並べず grid �
 2026-12-23 に typescript 7.1.2、`@tsrx/typescript-plugin` 0.7.28、`@tsrx/content-mapper` 0.1.6、`@tsrx/react` 0.5.21、
 `@types/react` 19.2.7 で examples の `.tsrx` 14 file を検査しました。
 - 14 file すべてが通ります。typescript 6.0.3 でも同じです。
+- 後から足した feed（async の component の `@try`、ADR 0012）も 7.1.2 で通ります。block の宣言で await した値の型の
+  誤り（`number` の宣言への `string`）は、`.tsrx` の元の位置で TS2322 になります。6.0.3 では確かめていません。
 - 最初は Choice.tsrx の `@try` / `@catch` が 7.1.2 でだけ TS2769 になりました。
   - 原因は、isle の `JSX.Element` が `unknown` だったことです。借りている `@tsrx/react` の投影は、`@catch` が描くものを
     `ReactNode` と照合します。JSX の型を React のものにすると消えたので、tsrx の不具合ではありません。
