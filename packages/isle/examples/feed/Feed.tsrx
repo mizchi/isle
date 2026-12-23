@@ -18,7 +18,7 @@ export async function Feed() @{
         <p class="note">Could not read the posts.</p>
       }
     </div>
-    <p class="more" data-veriss="noshift: more">New posts every week.</p>
+    <p class="more" data-veriss="noshift: more">New posts every week. <a href="/archive">See the archive</a></p>
     <style>
       h2 { font-size: 18px; }
       .posts { margin: 0; padding-left: 20px; }

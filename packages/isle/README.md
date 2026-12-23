@@ -204,7 +204,10 @@ Unknown がなくなりました。どの変更で消えたかは切り分けて
 93218ef3 で直しました（Stat を 480px の列に広げた対照は violated）。children の Page も、veriss を df9b0fbd に上げて verified になりました。Toggle は children を grid の item として受け、
 `grid-template-columns: minmax(0, 1fr)` で列の幅を item に依らないものにしています（veriss の #293。この宣言を外すと
 Unknown に戻ります）。feed（ADR 0012）も verified です。`@pending` の後ろの段落の noshift は、`@try` を高さ固定の枠に
-入れて保っています（枠を外すと E_LAYOUT_NOSHIFT）。
+入れて保っています（枠を外すと E_LAYOUT_NOSHIFT）。その段落はリンクを含みます。色を書かないリンクは、veriss を 406a916b に上げて
+ブラウザーの既定の色（未訪問 #0000ee）で判定されるようになりました（veriss の #298）。それまではコントラストが Unknown で、build が通りませんでした。
+この版から veriss 本体は git 依存のときに install で `dist/` を build するので、root の `pnpm-workspace.yaml` の `allowBuilds` で
+その commit を許可しています（pin を上げたら key の commit も変える）。
 veriss が判定できるように、操作の行は inline に並べず grid にしています（inline の行は font なしでは baseline が
 分からず Unknown になります）。
 
