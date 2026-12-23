@@ -33,10 +33,10 @@ export const cases = [
     note: 'Grid item の float を browser が無視する場合も、言語の禁止規則として検査する。',
   },
   {
-    id: 'flex', title: 'Grid container の要求',
-    reject: cardExample('.card {display:flex;}'), accept: cardExample(),
-    expected: expected('violated', 'E_LAYOUT_CONTAINER'),
-    note: 'この検査対象の container は Grid で構築する。',
+    id: 'flex', title: 'flex のサブセット外の item',
+    reject: cardExample('.card {display:flex;}'), accept: cardExample('.card {display:flex;}\n.text {flex:1 1 0;min-width:0;}'),
+    expected: expected('unknown', 'U_LAYOUT_FLEX'),
+    note: '初期値の flex: 0 1 auto は内容サイズと縮小に依存する。row・nowrap で、固定(flex:none と px 幅)または伸縮(flex:1 1 0 と min-width:0)の item に書く。',
   },
   {
     id: 'content-box', title: 'reset の上書きによる幅超過',
@@ -76,9 +76,9 @@ export const cases = [
   },
   {
     id: 'intrinsic-fr', title: '未対応の intrinsic minimum',
-    reject: cardExample('.card {grid-template-columns:1fr;}'), accept: cardExample(),
+    reject: cardExample('.card {grid-template-columns:minmax(min-content,1fr);}'), accept: cardExample(),
     expected: expected('unknown', 'U_LAYOUT_GEOMETRY'),
-    note: '対応版は minmax(0,1fr)。一般の1frと常に同じ意味だとは仮定しない。',
+    note: '対応版は minmax(0,1fr)。min-content を最小にする track は内容寸法を仮定しない(1fr は宣言した最小幅から解ける)。',
   },
   {
     id: 'css-variable', title: '値域不明の CSS variable',
@@ -100,7 +100,7 @@ export const cases = [
       source: 'component Card() { <main class="card"><span class="marker">*</span><p class="text">Content</p></main> }',
       options: { ...options, css: baseCSS, boxes: { ...options.boxes, '.marker': { minInlineSize: 8, minBlockSize: 24, intrinsicBlockSize: 24 } } },
     },
-    expected: expected('unknown', 'U_LAYOUT_CSS'),
+    expected: expected('unknown', 'U_LAYOUT_PSEUDO'),
     note: '対応版は実 DOM の leaf として表す。配置や accessibility まで同値という主張ではない。',
   },
   {
@@ -112,10 +112,10 @@ export const cases = [
   },
   {
     id: 'revert-layer', title: 'layer rollback の未対応',
-    reject: cardExample('.text {box-sizing:revert-layer;}'),
+    reject: cardExample('.text {box-sizing:revert-layer !important;}'),
     accept: cardExample('.text {box-sizing:border-box;}'),
     expected: expected('unknown', 'U_LAYOUT_CSS'),
-    note: 'この例の意図する値を明示する。revert-layer 一般の意味保存変換ではない。',
+    note: 'この例の意図する値を明示する。!important の revert-layer は重要度ごとに巻き戻す層が変わり、扱わない(important でない revert-layer は解析できる)。',
   },
   {
     id: 'missing-auto-height', title: '自動高さの契約不足',

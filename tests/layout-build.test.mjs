@@ -11,7 +11,7 @@ const source = 'export component Four() { <main class="row"><div class="cell"></
 const css = '*{box-sizing:border-box;margin:0}.row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1fr) minmax(0,1fr)}.cell{min-width:40px}';
 const responsive = '@media(width < 160px){.row{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}';
 const viewport = { min:80, max:300, height:{ min:200, max:600 } };
-const html = '<!doctype html><html lang="en"><head><meta name="viewport" content="width=device-width,initial-scale=1"></head><body><!--isle:ssr--></body></html>';
+const html = '<!doctype html><html lang="en"><head><title>Test</title><meta name="viewport" content="width=device-width,initial-scale=1"></head><body><!--isle:ssr--></body></html>';
 const hash = value => createHash('sha256').update(value).digest('hex');
 async function fixture(t, overrides = {}) {
   const directory = await mkdtemp(join(tmpdir(), 'isle-layout-build-'));
@@ -56,11 +56,13 @@ test('height and container branches remain coupled in production checks', async 
   await assert.rejects(run, /E_ISLE_LAYOUT.*150/s);
 });
 
-test('unsupported CSS is a build error, even in an unmatched rule', async t => {
-  const run = await fixture(t, {css:css+responsive+'.unused{float:left}'});
-  // float is parsed but an unmatched rule cannot affect geometry; unknown syntax must still fail closed.
-  const unknown = await fixture(t, {css:css+responsive+'.unused > div{display:grid}'});
-  await run();
+test('unsupported CSS is a build error where it can apply, and an unmatched rule changes nothing', async t => {
+  // A rule no box matches cannot affect geometry, whatever it holds: float, and a selector veriss does not match
+  // (:has() with a sibling combinator) whose subject (.unused) is on no box.
+  await (await fixture(t, {css:css+responsive+'.unused{float:left}'}))();
+  await (await fixture(t, {css:css+responsive+'.unused:has(+ .x){display:grid}'}))();
+  // A condition that cannot be evaluated could hold for any box: it fails closed.
+  const unknown = await fixture(t, {css:css+responsive+'@container style(--x:1){.unused{display:grid}}'});
   await assert.rejects(unknown, /E_ISLE_LAYOUT.*unknown/s);
 });
 
@@ -199,4 +201,115 @@ test('a later HTML transform cannot change the initial snapshot used by the boun
     });
   }}}]});
   await assert.rejects(run,/E_ISLE_LAYOUT.*snapshot/i);
+});
+
+test('checked builds can enforce the integrity rules and record them in the certificate', async t => {
+  const toolbar = 'export component Four() { <main class="bar"><button class="b">Go</button></main> }';
+  const style = size => `*{box-sizing:border-box;margin:0}.bar{display:grid;grid-template-columns:${size}px;grid-template-rows:${size}px}.b{appearance:none;display:block;padding:0;border:0;min-width:0;min-height:0}`;
+  const boxes = {'.b':{minInlineSize:1,minBlockSize:1}};
+  // Without integrity, a 20px button is a valid layout.
+  await (await fixture(t, {source:toolbar, css:style(20), options:{mounts:[{component:'Four',props:{}}],wrapMounts:false,layout:{css:'./app.css',viewport,boxes}}}))();
+  const small = await fixture(t, {source:toolbar, css:style(20), options:{mounts:[{component:'Four',props:{}}],wrapMounts:false,layout:{css:'./app.css',viewport,boxes,integrity:true}}});
+  await assert.rejects(small, error => /E_ISLE_LAYOUT/.test(error.message) && /E_LAYOUT_TARGET_SIZE/.test(error.message));
+  const output = await (await fixture(t, {source:toolbar, css:style(24), options:{mounts:[{component:'Four',props:{}}],wrapMounts:false,layout:{css:'./app.css',viewport,boxes,integrity:{targetSize:24,protrusion:'painted'}}}}))();
+  const certificate = JSON.parse(artifact(output, 'isle.layout.json').source);
+  assert.deepEqual(certificate.contracts.integrity, {targetSize:24,protrusion:'painted'});
+  assert.equal(certificate.report.integrity.protrusion, 'painted');
+  assert.deepEqual(certificate.report.integrity.warnings, []);
+});
+
+test('integrity warnings are reported by the build without failing it', async t => {
+  const strip = 'export component Four() { <main class="frame"><div class="wide"></div></main> }';
+  const directory = await mkdtemp(join(tmpdir(), 'isle-layout-integrity-'));
+  t.after(() => rm(directory, { recursive:true, force:true }));
+  await Promise.all([writeFile(join(directory, 'app.isle'), strip), writeFile(join(directory, 'index.html'), html), writeFile(join(directory, 'package.json'), '{"type":"module"}'),
+    writeFile(join(directory, 'app.css'), '*{box-sizing:border-box;margin:0}.frame{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:20px;overflow:hidden}.wide{inline-size:250px}')]);
+  const warnings = [];
+  const customLogger = {info() {}, warn: message => warnings.push(message), warnOnce: message => warnings.push(message), error() {}, clearScreen() {}, hasErrorLogged: () => false, hasWarned: false};
+  await build({configFile:false,root:directory,base:'./',customLogger,plugins:[isle({entry:join(directory, 'app.isle'),mounts:[{component:'Four',props:{}}],wrapMounts:false,
+    layout:{css:'./app.css',viewport,boxes:{'.frame':{overflow:'clip'}},integrity:true}})],build:{write:false}});
+  assert.ok(warnings.some(message => /W_LAYOUT_CLIPPED/.test(message) && /80\.\.250/.test(message)), warnings.join('\n'));
+});
+
+// Font-derived text contracts (ADR-0010) in the checked build: `layout.fonts`
+// maps CSS families to font files next to the entry, as layout.json does.
+const fontFile = new URL('../node_modules/veriss/text-metrics/fixtures/japanese-variable.ttf', import.meta.url);
+const jp = {family:'Noto Sans JP', size:16, lineHeight:24, weight:400};
+async function textFixture(t, {viewport:range, boxes, fonts = {'Noto Sans JP':{file:'./jp.ttf'}}, plugins = [], lang = 'en'}) {
+  const directory = await mkdtemp(join(tmpdir(), 'isle-layout-fonts-'));
+  t.after(() => rm(directory, { recursive:true, force:true }));
+  await Promise.all([
+    writeFile(join(directory, 'app.isle'), 'export component Four() { <main class="card"><p class="title">日本語のテキスト幅検査</p></main> }'),
+    writeFile(join(directory, 'app.css'), '*{box-sizing:border-box;margin:0;padding:0}.card{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:24px;font-family:"Noto Sans JP",sans-serif;font-size:16px;line-height:24px}.title{white-space:'+(Object.values(boxes).some(b=>b.wrap) ? 'normal' : 'nowrap')+'}'),
+    writeFile(join(directory, 'index.html'), html.replace('lang="en"', `lang="${lang}"`)), writeFile(join(directory, 'package.json'), '{"type":"module"}'),
+    writeFile(join(directory, 'jp.ttf'), await readFile(fontFile)),
+  ]);
+  return () => build({configFile:false,root:directory,base:'./',logLevel:'silent',plugins:[isle({entry:join(directory, 'app.isle'),mounts:[{component:'Four',props:{}}],wrapMounts:false,
+    layout:{css:'./app.css',viewport:range,boxes,...(fonts ? {fonts} : {})}}),...plugins],build:{write:false}});
+}
+const title = {'.title':{text:{font:jp, content:'日本語のテキスト幅検査'}}};
+
+test('checked builds resolve font-derived text contracts and record the font in the certificate', async t => {
+  const output = await (await textFixture(t, {viewport:{min:200,max:400,height:{min:200,max:600}}, boxes:title}))();
+  const certificate = JSON.parse(artifact(output, 'isle.layout.json').source);
+  const contract = certificate.contracts.boxes['.title'];
+  assert.equal(contract.textMetrics.kind, 'content');
+  assert.equal(contract.font.family, 'Noto Sans JP');
+  assert.ok(contract.minInlineSize > 150 && contract.minInlineSize < 200, String(contract.minInlineSize));
+  assert.deepEqual(certificate.contracts.fonts, [{family:'Noto Sans JP', file:'jp.ttf', sha256:hash(await readFile(fontFile))}]);
+  assert.equal(contract.textMetrics.font.sha256, certificate.contracts.fonts[0].sha256);
+});
+
+test('checked builds reject text that the font makes wider than the narrowest viewport', async t => {
+  const run = await textFixture(t, {viewport:{min:120,max:400,height:{min:200,max:600}}, boxes:title});
+  await assert.rejects(run, error => /E_ISLE_LAYOUT/.test(error.message) && /width 120\.\./.test(error.message));
+});
+
+test('a text contract without layout.fonts is a configuration error', async t => {
+  await assert.rejects(textFixture(t, {viewport:{min:200,max:400,height:{min:200,max:600}}, boxes:title, fonts:null}).then(run => run()), /E_ISLE_LAYOUT.*layout\.fonts/);
+  await assert.rejects(textFixture(t, {viewport:{min:200,max:400,height:{min:200,max:600}}, boxes:title, fonts:{'Noto Sans JP':{path:'./jp.ttf'}}}).then(run => run()), /E_ISLE_LAYOUT.*fonts/);
+});
+
+test('checked builds measure wrapping text into a line profile', async t => {
+  const wrap = {'.title':{wrap:'normal', text:{font:jp, content:'日本語のテキスト幅検査'}}};
+  // The single 24px row holds one line only from the full width on.
+  const run = await textFixture(t, {viewport:{min:100,max:400,height:{min:200,max:600}}, boxes:wrap});
+  await assert.rejects(run, error => /E_LAYOUT_CONTENT/.test(error.message) && /block axis/.test(error.message));
+  const output = await (await textFixture(t, {viewport:{min:200,max:400,height:{min:200,max:600}}, boxes:wrap}))();
+  const contract = JSON.parse(artifact(output, 'isle.layout.json').source).contracts.boxes['.title'];
+  assert.equal(contract.textMetrics.kind, 'lines');
+  assert.equal(contract.intrinsicBlockSize.at(-1).blockSize, 24);
+});
+
+test('a text contract measured for a lang must match the delivered document language', async t => {
+  const measured = {'.title':{text:{font:jp, content:'日本語のテキスト幅検査', lang:'ja'}}};
+  const range = {min:200,max:400,height:{min:200,max:600}};
+  const output = await (await textFixture(t, {viewport:range, boxes:measured, lang:'ja'}))();
+  assert.equal(JSON.parse(artifact(output, 'isle.layout.json').source).contracts.boxes['.title'].textMetrics.lang, 'ja');
+  await assert.rejects(await textFixture(t, {viewport:range, boxes:measured, lang:'en'}), error => /E_ISLE_LAYOUT/.test(error.message) && /lang en differs from the measured ja/.test(error.message));
+});
+
+test('checked builds enforce the accessibility rules and warn on visual order', async t => {
+  const bar = 'export component Four() { <main class="bar"><button class="b" aria-label="Close"></button></main> }';
+  const style = color => `*{box-sizing:border-box;margin:0}.bar{display:grid;grid-template-columns:40px;grid-template-rows:40px}.b{appearance:none;display:block;padding:0;border:0;min-width:0;min-height:0}`;
+  const output = await (await fixture(t, {source:bar, css:style(), options:{mounts:[{component:'Four',props:{}}],wrapMounts:false,layout:{css:'./app.css',viewport,accessibility:true}}}))();
+  const certificate = JSON.parse(artifact(output, 'isle.layout.json').source);
+  assert.equal(certificate.contracts.accessibility, true);
+  // A checked build delivers a whole page: page rules apply (this toolbar page has no h1). The button has no border or
+  // outline, so forced colors leave it no edge: W_A11Y_FORCED_COLORS (veriss measures it in all three browsers).
+  assert.ok(certificate.report.accessibility.warnings.every(w => ['W_A11Y_PAGE_H1', 'W_A11Y_REGION', 'W_A11Y_FORCED_COLORS'].includes(w.code)), JSON.stringify(certificate.report.accessibility.warnings.map(w => w.code)));
+  assert.ok(certificate.report.accessibility.warnings.some(w => w.code === 'W_A11Y_PAGE_H1'));
+  const unnamed = await fixture(t, {source:bar.replace(' aria-label="Close"', ''), css:style(), options:{mounts:[{component:'Four',props:{}}],wrapMounts:false,layout:{css:'./app.css',viewport,accessibility:true}}});
+  await assert.rejects(unnamed, error => /E_ISLE_LAYOUT/.test(error.message) && /E_A11Y_NAME/.test(error.message));
+});
+
+test('checked builds check the document title and a zoomable viewport', async t => {
+  const bar = 'export component Four() { <main class="bar"><button class="b" aria-label="Close"></button></main> }';
+  const css = '*{box-sizing:border-box;margin:0}.bar{display:grid;grid-template-columns:40px;grid-template-rows:40px}.b{appearance:none;display:block;padding:0;border:0;min-width:0;min-height:0}';
+  const page = head => `<!doctype html><html lang="en"><head>${head}</head><body><!--isle:ssr--></body></html>`;
+  const build = head => fixture(t, {source:bar, css, html:page(head), options:{mounts:[{component:'Four',props:{}}],wrapMounts:false,layout:{css:'./app.css',viewport,accessibility:true}}});
+  await (await build('<title>Toolbar</title><meta name="viewport" content="width=device-width,initial-scale=1">'))();
+  await assert.rejects(await build('<meta name="viewport" content="width=device-width,initial-scale=1">'), /E_A11Y_DOCUMENT_TITLE/);
+  await assert.rejects(await build('<title>Toolbar</title><meta name="viewport" content="width=device-width,user-scalable=no">'), /E_A11Y_META_VIEWPORT/);
+  await assert.rejects(await build('<title>Toolbar</title><meta name="viewport" content="width=device-width,maximum-scale=1">'), /E_A11Y_META_VIEWPORT/);
 });

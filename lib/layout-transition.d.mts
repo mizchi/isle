@@ -1,1 +1,1 @@
-export * from '../packages/css-verifier/src/transitions.mjs';
+export * from 'veriss/src/transitions.mjs';

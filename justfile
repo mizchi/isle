@@ -3,22 +3,21 @@ set shell := ["bash", "-eu", "-o", "pipefail", "-c"]
 default:
     @just --list
 
-# Independent static CSS core, isolated package consumer and Isle adapter parity.
+# The CSS verifier is mizchi/veriss (npm `veriss`): its own tests, text metrics and oracle live
+# there. Here: the Isle adapter layer's parity with the core (lib/layout) and the CLI text-metric examples.
 css-verifier-check: check-types
-    node --test tests/css-verifier.test.mjs tests/css-verifier-package.test.mjs tests/css-transitions.test.mjs
-    node packages/css-verifier/examples/responsive.mjs
+    node --test tests/css-verifier.test.mjs tests/css-transitions.test.mjs tests/layout-explanations.test.mjs
+
+css-text-check:
+    node --test tests/text-metrics-cli.test.mjs
+    pnpm exec playwright test --config playwright.layout.config.mjs e2e/layout-text-fonts.spec.mjs
 
 # Static endpoint relations; no browser is needed to decide the proof.
 noshift-check: build-compiler check-types
     node --test tests/css-transitions.test.mjs tests/layout-noshift*.test.mjs
-    node evals/scenarios/layout-transitions/check.mjs
     node evals/scenarios/layout-transitions/declared.mjs
     node evals/scenarios/layout-transitions/dom.mjs
     node evals/scenarios/layout-transitions/keys.mjs
-
-# Supplementary browser oracle for analyzer semantics, separate from proof.
-noshift-oracle:
-    node evals/scenarios/layout-transitions/check.mjs --browser-oracle
 
 # Local interactive map: independent async channels, owned Canvas and lazy details.
 async-map-build: build-compiler
