@@ -181,3 +181,24 @@ export function Page() @{
   assert.equal(verdict.status, 'verified', verdict.report);
   assert.doesNotMatch(verdict.report, /parts\.tsrx/, verdict.report);
 });
+
+// (The inbox example renders Stat from another module inside its noshift toolbar: the verdict rests on Stat's summary.
+// The control widens Stat past the narrowest viewport, which the summary carries into the toolbar.)
+test('the inbox example is verified with the components it imports, and a too-wide import is a violation', async () => {
+  const { mkdtempSync, writeFileSync, readFileSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const { join } = await import('node:path');
+  const example = name => readFileSync(new URL(`../examples/inbox/${name}`, import.meta.url), 'utf8');
+  const check = async parts => {
+    const dir = mkdtempSync(join(tmpdir(), 'isle-inbox-'));
+    writeFileSync(join(dir, 'parts.tsrx'), parts);
+    writeFileSync(join(dir, 'Inbox.tsrx'), example('Inbox.tsrx'));
+    const resolve = f => { try { return readFileSync(f, 'utf8'); } catch { return undefined; } };
+    return checkWithVeriss({ file: join(dir, 'Inbox.tsrx'), source: example('Inbox.tsrx'), mounts: [{ component: 'Inbox' }], resolve });
+  };
+  const verdict = await check(example('parts.tsrx'));
+  assert.equal(verdict.status, 'verified', verdict.report);
+  assert.equal(verdict.warnings, '', verdict.report);
+  const wide = await check(example('parts.tsrx').replace('minmax(0, 1fr) 48px', 'minmax(0, 1fr) 480px'));
+  assert.equal(wide.status, 'violated', wide.report);
+});

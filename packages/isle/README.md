@@ -151,7 +151,9 @@ E_LAYOUT_NOSHIFT）。nested（同じ module の子 component）も verified で
 `resolve` を渡し、`checkWithVeriss` の結果の `dependencies` に、判定が依存した子の要約（file、component、fingerprint）が
 並びます。children を描く Frame は、渡される children が「viewport - 16px」の幅に収まることを義務として報告し、その
 義務は Page の側で検査されます。2026-12-23 の時点で、modules の Page は verified です（veriss を 99ffed41 に上げて
-Unknown がなくなりました。どの変更で消えたかは切り分けていません）。children の Page は Unknown です。Frame の高さを Page が知らないこと、
+Unknown がなくなりました。どの変更で消えたかは切り分けていません）。inbox（別の module の Stat を noshift の toolbar に
+置く）も verified です。親の `list-style: none` が、list item を持たない子への差として Unknown になっていたのを、veriss の
+93218ef3 で直しました（Stat を 480px の列に広げた対照は violated）。children の Page は Unknown です。Frame の高さを Page が知らないこと、
 Toggle が children を grid の item として受けること、Toggle の要約が背景を知らないことが理由です。
 veriss が判定できるように、操作の行は inline に並べず grid にしています（inline の行は font なしでは baseline が
 分からず Unknown になります）。
