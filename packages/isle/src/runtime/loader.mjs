@@ -55,9 +55,23 @@ function run(root, handler, captures, event, components) {
   // Events on one root run in order, each after the previous one's update.
   state.queue = state.queue.then(async () => {
     const [mod, h] = await Promise.all([client(), handlers[handler]()]);
-    const old = structuredClone(state.s);
-    await h.default(state.s, state.p, state.k, captures, event);
-    update(root, state, mod, new Set(mod.w[handler]), old);
+    const touched = new Set(mod.w[handler]);
+    let old = structuredClone(state.s), scheduled = false;
+    const flush = () => {
+      scheduled = false;
+      const before = old;
+      old = structuredClone(state.s);
+      update(root, state, mod, touched, before);
+    };
+    // (Not one update at the end: an async handler's writes before an await are shown while it waits.)
+    const s = new Proxy(state.s, {
+      set(target, key, value) {
+        target[key] = value;
+        if (!scheduled) { scheduled = true; queueMicrotask(() => scheduled && flush()); }
+        return true;
+      },
+    });
+    try { await h.default(s, state.p, state.k, captures, event); } finally { flush(); }
   }).catch(reportError);
 }
 

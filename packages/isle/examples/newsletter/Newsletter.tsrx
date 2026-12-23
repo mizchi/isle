@@ -3,8 +3,12 @@ import { subscribe } from './newsletter.server.ts';
 
 export function Newsletter() @{
   let message = track('');
+  let pending = track(false);
   const send = async (event: SubmitEvent) => {
+    pending.value = true;
+    message.value = 'Sending…';
     const result = await subscribe(event.target as HTMLFormElement);
+    pending.value = false;
     message.value = result.ok ? `Subscribed ${result.value.email} (#${result.value.count})`
       : 'issues' in result ? `Check: ${result.issues.map(i => `${i.field} ${i.code}`).join(', ')}` : `Not sent: ${result.error}`;
   };
@@ -14,7 +18,7 @@ export function Newsletter() @{
       <label for="email">Email</label>
       <input id="email" name="email" type="email" required />
       <label class="weekly"><input name="weekly" type="checkbox" /><span>Weekly digest</span></label>
-      <button type="submit">Subscribe</button>
+      <button type="submit" disabled={pending.value}>Subscribe</button>
       <output aria-live="polite">{message.value}</output>
     </form>
     <style>

@@ -22,6 +22,11 @@ test('the server checks the input itself: one the browser did not validate is re
   await page.getByLabel('Email').fill('ab');
   await page.getByRole('button', { name: 'Subscribe' }).click();
   await expect(page.locator('output')).toHaveText('Check: email minLength, email format');
+  // (Sent again, the message goes to Sending… and back to the same text, which is shown again. Sending… is shown
+  // before the request goes out, so after the response the text is no longer the first one.)
+  await Promise.all([page.waitForResponse(r => r.url().includes('/__isle/action/')), page.getByRole('button', { name: 'Subscribe' }).click()]);
+  await expect(page.locator('output')).toHaveText('Check: email minLength, email format');
+  await expect(page.getByRole('button', { name: 'Subscribe' })).toBeEnabled();
 });
 
 test('without JavaScript the form posts to the action and the server sends the page back', async ({ browser }) => {
@@ -35,4 +40,19 @@ test('without JavaScript the form posts to the action and the server sends the p
   expect(posts).toEqual([303]);
   await expect(page.getByRole('button', { name: 'Subscribe' })).toBeVisible();
   await context.close();
+});
+
+test('a handler\'s writes before an await reach the page while the action is in flight', async ({ page }) => {
+  let release;
+  const held = new Promise(resolve => { release = resolve; });
+  await page.route('**/__isle/action/**', async route => { await held; await route.continue(); });
+  await page.goto(URL);
+  await page.getByLabel('Email').fill('e@f.example');
+  const button = page.getByRole('button', { name: 'Subscribe' });
+  await button.click();
+  await expect(page.locator('output')).toHaveText('Sending…');
+  await expect(button).toBeDisabled();
+  release();
+  await expect(page.locator('output')).toHaveText(/^Subscribed e@f\.example/);
+  await expect(button).toBeEnabled();
 });

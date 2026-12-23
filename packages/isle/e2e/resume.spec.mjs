@@ -57,6 +57,12 @@ test('a list resumes: @if shows its branch, @for keeps the rows whose HTML is un
   await expect(rows).toHaveText(['1. Read the ADR Remove', '2. Write a test Remove', '3. Item 4 Remove']);
   expect(await kept.evaluate(el => el.isConnected)).toBe(true);
 
+  // A handler that changes the array in place, writing no track, is shown too.
+  await page.getByRole('button', { name: 'Reverse' }).click();
+  await expect(rows).toHaveText(['1. Item 4 Remove', '2. Write a test Remove', '3. Read the ADR Remove']);
+  await page.getByRole('button', { name: 'Reverse' }).click();
+  await expect(rows).toHaveText(['1. Read the ADR Remove', '2. Write a test Remove', '3. Item 4 Remove']);
+
   // Control: a row whose number changes is rebuilt, so the identity checks above are not vacuous.
   const renumbered = await rows.nth(1).elementHandle();
   await rows.nth(0).getByRole('button', { name: 'Remove' }).click();

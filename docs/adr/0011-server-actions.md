@@ -46,6 +46,9 @@ const send = async (event: SubmitEvent) => {
 - それ以外の場所（テンプレートの式、属性、setup の値）は `E_ISLE_ACTION_PLACE`。namespace import は
   `E_ISLE_ACTION_IMPORT`。
 - id は module の root からの path と export 名の hash（16 桁）。ページに server の file の配置を出さない。
+- 送信中の表示は track で書く（`pending.value = true` を `await` の前に）。loader は handler の track への書き込みを
+  次の microtask で DOM に出すので、action を待つ間に表示が変わる（2026-12-23 に追加。e2e で、応答を止めた間に
+  表示と button の disabled が出ることを確かめる）。
 
 ### 3. server は decode と検査を自分で行う
 
@@ -67,7 +70,6 @@ preview でこれを `POST /__isle/action/<id>` に繋ぐ。他の server は同
 - 非同期検証、sameAs などの相関、optional と配列。
 - schema から input の属性（required、minlength など）を作る投影。今は手で書く。
 - JavaScript のない form の検証エラーを HTML で返すこと。今は text の 422。
-- pending の表示。handler の途中の track の書き込みは、handler が終わるまで DOM に出ない。
 - handler が FormData を読むのは module の取得後。event のときの値を捕まえることはしていない（旧実装はしていた）。
 - production の server 用の action の一覧（manifest）。preview は source から action を読む。
 

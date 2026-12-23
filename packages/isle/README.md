@@ -195,8 +195,9 @@ component は snapshot も client module も作りません。
 HTML の印は次のとおりです。`<!--[N-->…<!--]N-->` が track を読むテキストと region、`<!--(N-->…<!--)N-->` が
 `@for` の行、`data-isle-b` が動的な属性、`data-isle-on` が handler、`data-isle-c` が行の handler が捕まえた値です。
 track を読む `@if` / `@for` は region になり、server module と client module が同じ関数で HTML を作ります。browser
-は handler の後、触れた track を読む binding だけを計算し直し、HTML が変わったものだけを差し替えます。`@for` は
-key と HTML が変わらない行の DOM を残します。
+は handler が track に書いた次の microtask と handler の終わりに、触れた track を読む binding だけを計算し直し、HTML が
+変わったものだけを差し替えます。async の handler が `await` の前に書いた値（送信中の表示など）は、待つ間に出ます。
+`items.value.push(…)` のような書き換えは、遅くとも handler の終わりに出ます。`@for` は key と HTML が変わらない行の DOM を残します。
 
 ## 配信量（2026-12-20 に測定）
 
@@ -216,7 +217,7 @@ key と HTML が変わらない行の DOM を残します。
 ## 未実装
 
 - `@pending`、loading の戦略。
-- server action の認可・非同期検証・schema から input の属性への投影、JavaScript のない form のエラー表示、pending の表示（ADR 0011 の「今回入れなかったもの」）。
+- server action の認可・非同期検証・schema から input の属性への投影、JavaScript のない form のエラー表示（ADR 0011 の「今回入れなかったもの」）。
 - isle 用の型の投影とエディターの支援。今は `@tsrx/react` の投影を借りる（上の「型検査」）。
 - handler は module の取得後に走るので、`event.preventDefault()` は効きません（`submit` だけ loader が止めます）。
 - region の中の binding は細かく更新せず、region（`@for` なら行）ごと描き直します。

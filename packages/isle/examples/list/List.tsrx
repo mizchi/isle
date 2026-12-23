@@ -10,6 +10,9 @@ export function List({ initial }: { initial: Item[] }) @{
     items.value = [...items.value, { id: `n${next.value}`, title: `Item ${next.value}` }];
     next.value++;
   };
+  const reverse = () => {
+    items.value.reverse();
+  };
   const remove = (id: string) => {
     items.value = items.value.filter(item => item.id !== id);
   };
@@ -18,6 +21,7 @@ export function List({ initial }: { initial: Item[] }) @{
     <header>
       <button type="button" onClick={() => open.value = !open.value}>{open.value ? 'Hide hint' : 'Show hint'}</button>
       <button type="button" onClick={add}>Add</button>
+      <button type="button" onClick={reverse}>Reverse</button>
     </header>
     @if (open.value) {
       <p class="hint">Remove a row with its button.</p>
@@ -30,7 +34,7 @@ export function List({ initial }: { initial: Item[] }) @{
       }
     </ul>
     <style>
-      header { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+      header { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
       ul { display: grid; gap: 4px; padding: 0; list-style: none; }
       .row { display: grid; grid-template-columns: minmax(0, 1fr) 96px; gap: 8px; align-items: center; }
     </style>
