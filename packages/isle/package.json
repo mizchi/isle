@@ -16,6 +16,10 @@
     "./jsx-runtime": {
       "types": "./src/jsx-runtime.d.mts"
     },
+    "./tsrx": "./src/tsrx.mjs",
+    "./tsrx-types": {
+      "types": "./src/tsrx-types.d.mts"
+    },
     "./server": {
       "types": "./src/server.d.mts",
       "default": "./src/server.mjs"
@@ -42,6 +46,11 @@
     "veriss-react": "github:mizchi/veriss#cf9c8d696f049570c2d3a66226a7920ab0f14f34&path:packages/react-adapter",
     "veriss-solid": "github:mizchi/veriss#cf9c8d696f049570c2d3a66226a7920ab0f14f34&path:packages/solid-adapter",
     "veriss-tsrx": "github:mizchi/veriss#cf9c8d696f049570c2d3a66226a7920ab0f14f34&path:packages/tsrx-adapter"
+  },
+  "devDependencies": {
+    "@tsrx/content-mapper": "0.1.6",
+    "@tsrx/typescript-plugin": "0.7.28",
+    "typescript": "7.1.2"
   },
   "peerDependencies": {
     "vite": "^8.3.5"

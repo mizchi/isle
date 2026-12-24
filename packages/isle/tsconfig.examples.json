@@ -1,0 +1,10 @@
+{
+  "tsrx": { "compiler": "isle/tsrx", "platform": "web" },
+  "contentMappers": [{ "package": "@tsrx/content-mapper", "extensions": [".tsrx"] }],
+  "compilerOptions": {
+    "strict": true, "noEmit": true, "module": "preserve", "moduleResolution": "bundler",
+    "allowImportingTsExtensions": true, "jsx": "preserve", "jsxImportSource": "isle",
+    "plugins": [{ "name": "@tsrx/typescript-plugin" }]
+  },
+  "include": ["examples/**/*.tsrx", "examples/**/*.ts"]
+}

@@ -281,6 +281,16 @@ importers:
       vite:
         specifier: ^8.3.5
         version: 8.3.5(esbuild@0.28.2)
+    devDependencies:
+      '@tsrx/content-mapper':
+        specifier: 0.1.6
+        version: 0.1.6
+      '@tsrx/typescript-plugin':
+        specifier: 0.7.28
+        version: 0.7.28(@tsrx/content-mapper@0.1.6)(@tsrx/solid@0.4.21(@solidjs/web@2.0.0-rc.3(solid-js@2.0.0-rc.3))(solid-js@2.0.0-rc.3))(typescript@7.1.2)
+      typescript:
+        specifier: 7.1.2
+        version: 7.1.2
 
 packages:
 
@@ -1391,6 +1401,9 @@ packages:
     peerDependencies:
       acorn: ^8.9.0
 
+  '@tsrx/content-mapper@0.1.6':
+    resolution: {integrity: sha512-8ABmrWNZZ4MBrc6KA2BrzD9SsrXvqdWq3rtXqStN6H4MwNBgi0i3fr2NisWet5TD5HqqHdbCRtxTvTZyfofyjg==}
+
   '@tsrx/core@0.13.3':
     resolution: {integrity: sha512-FWHgRiADKsSTy4NWuZjsknh33IwvzHhBc2+HJxUH6qdl5uTgWvgWvCwFxHE1oW0RbYNHjnsQqfLLNWC5YBBlGg==}
 
@@ -1408,6 +1421,36 @@ packages:
     peerDependencies:
       '@solidjs/web': 2.0.0-rc.3
       solid-js: 2.0.0-rc.3
+
+  '@tsrx/typescript-plugin@0.7.28':
+    resolution: {integrity: sha512-VFXe4YhZ4Sfuc/892bjxHjhSMDvJboOiVB2febL3kWn+l9FKIWsYB7kpNFDdFSI8qHmgsBE94Bz7Kbm97H8ang==}
+    hasBin: true
+    peerDependencies:
+      '@tsrx/content-mapper': 0.1.6
+      '@tsrx/preact': 0.4.21
+      '@tsrx/react': 0.5.21
+      '@tsrx/ripple': ^0.2.0
+      '@tsrx/solid': 0.4.21
+      '@tsrx/vue': 0.7.4
+      octane: '*'
+      typescript: ^5.9.3 || ^6.0.0 || 7.1.0-beta || ^7.1.0-dev.20260923.1 || ^7.1.1-0 || ^7.2.0-0 || ^7.2.1-0
+    peerDependenciesMeta:
+      '@tsrx/content-mapper':
+        optional: true
+      '@tsrx/preact':
+        optional: true
+      '@tsrx/react':
+        optional: true
+      '@tsrx/ripple':
+        optional: true
+      '@tsrx/solid':
+        optional: true
+      '@tsrx/vue':
+        optional: true
+      octane:
+        optional: true
+      typescript:
+        optional: true
 
   '@types/estree-jsx@1.0.5':
     resolution: {integrity: sha512-52CcUVNFyfb1A2ALocQw/Dd1BQFNmSdkuC3BkZ6iqhdMfQz7JWOFRuJFloOzjk+6WijU56m9oKXFAXc7o3Towg==}
@@ -1540,6 +1583,28 @@ packages:
     engines: {node: '>=16.20.0'}
     cpu: [x64]
     os: [win32]
+
+  '@volar/language-core@2.4.36':
+    resolution: {integrity: sha512-px5Bgk9lEeYJpnEsn86A1Rtz/KWzA0j+J/BbHOOdHlEH6N6nIxE9qvCO21STTjJ5neL9GmKYthAMjfeboil1Sw==}
+
+  '@volar/language-service@2.4.36':
+    resolution: {integrity: sha512-h8+7/BzMww3CDcG+fZPTAtQmnzPElYFpjRu0GlAB+Y2ASe7+8VVZ6vvCjQsuwio6KpeD1h4LgZZxUJoVlPf3Yw==}
+    peerDependencies:
+      typescript: <7
+    peerDependenciesMeta:
+      typescript:
+        optional: true
+
+  '@volar/source-map@2.4.36':
+    resolution: {integrity: sha512-Guja5M9n2UXgzLOpWHKAW9e7396Sl9HEcl8a0YzCA+uLuugTb1eR4MRDMkKxOF87eocotWxk/luxkbeJ6eguZQ==}
+
+  '@volar/typescript@2.4.36':
+    resolution: {integrity: sha512-MZWPEOwz8KUWr3aNZmTtnQ5GFtyiDLi09I9nbCRC4hH2RnNhskI07iTjSTOxTGdNXE95wKrxLyqijb98EVrfOw==}
+    peerDependencies:
+      typescript: <7
+    peerDependenciesMeta:
+      typescript:
+        optional: true
 
   acorn@8.19.2:
     resolution: {integrity: sha512-UlXz1bm+5jr58+6wbIbp2doUeFW8j+aQzLQjdP5o3jymYJ4GzQcYgqEKrMXG+4GSaQ3UB6pF6TmtxQwLmLq6gA==}
@@ -1704,6 +1769,9 @@ packages:
     engines: {node: '>=6'}
     hasBin: true
 
+  jsonc-parser@3.3.1:
+    resolution: {integrity: sha512-HUgH65KyejrUFPvHFPbqOY0rsFip3Bo5wb4ngvdi1EpCYWUQDC5V+Y7mZws+DLkr4M//zQJoanu1SP+87Dv1oQ==}
+
   kleur@4.1.5:
     resolution: {integrity: sha512-o+NO+8WrRiQEE4/7nwRJhN1HWpVmJm511pBHUxPLtp0BUISzlBplORYSmTclCnJvQq2tKu/sgl3xVpkc7ZWuQQ==}
     engines: {node: '>=6'}
@@ -1854,6 +1922,9 @@ packages:
 
   parse5@8.0.1:
     resolution: {integrity: sha512-z1e/HMG90obSGeidlli3hj7cbocou0/wa5HacvI3ASx34PecNjNQeaHNo5WIZpWofN9kgkqV1q5YvXe3F0FoPw==}
+
+  path-browserify@1.0.1:
+    resolution: {integrity: sha512-b7uo2UCUOYZcnF/3ID0lulOJi/bafxa1xPe7ZPsammBSpjSWQkjNxlt635YGS2MiR9GjvuXCtz2emr3jbsz98g==}
 
   path-to-regexp@6.3.0:
     resolution: {integrity: sha512-Yhpw4T9C6hPpgPeA28us07OJeqZ5EzQTkbfwuhsUg0c237RomFoETJgmp2sa3F/41gfLE6G5cqcYwznmeEeOlQ==}
@@ -2182,6 +2253,22 @@ packages:
         optional: true
       yaml:
         optional: true
+
+  vscode-jsonrpc@10.0.2:
+    resolution: {integrity: sha512-U6K7wa1t8jTZf7eoHJLKSNdHE0oi9r/+/4TSXWPSLQ2FSQVMYLR5TvzQHrYjwW/lLjq0eTm+pi8vWz4jSV7o4w==}
+    engines: {node: '>=14.17.0'}
+
+  vscode-languageserver-protocol@3.18.7:
+    resolution: {integrity: sha512-5oItSZDTTehe0zXzwJCFUMso6RfUb2FWVTFfQxAesV3nTbkY1hjW3O6q8872M9TACEXFcALaU5xU37sGudYI8g==}
+
+  vscode-languageserver-textdocument@1.0.16:
+    resolution: {integrity: sha512-qeNEuOi9a3qkqRf7Gfez2WL2VwlBTLCNekHBGO9kxPVUp9XuY15yfTJ9jwvOwKI0I2MhUUfZq95NSp+LK1CLQg==}
+
+  vscode-languageserver-types@3.18.6:
+    resolution: {integrity: sha512-DEDtik4YupS+nOg4JxqJ2H5ec/m4tTD9a5mGcBVGYkQKZQo1AIF3ZToiP8+A0kUzyhyqX5dMnPDEnhtmzts7GA==}
+
+  vscode-uri@3.2.0:
+    resolution: {integrity: sha512-m2gXo3bn0G1kT9InzMf07fTbqMbGtyckj3bH5ktLO+1Ssv+yiATZ4dhwaQv9UZWxJh6E9IFGnQyjgWVDWVBDrg==}
 
   webpack-virtual-modules@0.6.2:
     resolution: {integrity: sha512-66/V2i5hQanC51vBQKPH4aI8NMAcBW59FVBs+rC7eGHupMyfn34q7rZIE+ETlJ+XTevqfUhVVBgSUNSW2flEUQ==}
@@ -3010,6 +3097,10 @@ snapshots:
     dependencies:
       acorn: 8.19.2
 
+  '@tsrx/content-mapper@0.1.6':
+    dependencies:
+      jsonc-parser: 3.3.1
+
   '@tsrx/core@0.13.3':
     dependencies:
       '@jridgewell/sourcemap-codec': 1.6.0
@@ -3044,6 +3135,17 @@ snapshots:
       zimmerframe: 1.1.5
     transitivePeerDependencies:
       - '@typescript-eslint/types'
+
+  '@tsrx/typescript-plugin@0.7.28(@tsrx/content-mapper@0.1.6)(@tsrx/solid@0.4.21(@solidjs/web@2.0.0-rc.3(solid-js@2.0.0-rc.3))(solid-js@2.0.0-rc.3))(typescript@7.1.2)':
+    dependencies:
+      '@volar/language-core': 2.4.36
+      '@volar/typescript': 2.4.36(typescript@7.1.2)
+      jsonc-parser: 3.3.1
+      resolve-pkg-maps: 1.0.0
+    optionalDependencies:
+      '@tsrx/content-mapper': 0.1.6
+      '@tsrx/solid': 0.4.21(@solidjs/web@2.0.0-rc.3(solid-js@2.0.0-rc.3))(solid-js@2.0.0-rc.3)
+      typescript: 7.1.2
 
   '@types/estree-jsx@1.0.5':
     dependencies:
@@ -3113,6 +3215,30 @@ snapshots:
 
   '@typescript/typescript-win32-x64@7.1.2':
     optional: true
+
+  '@volar/language-core@2.4.36':
+    dependencies:
+      '@volar/source-map': 2.4.36
+
+  '@volar/language-service@2.4.36(typescript@7.1.2)':
+    dependencies:
+      '@volar/language-core': 2.4.36
+      vscode-languageserver-protocol: 3.18.7
+      vscode-languageserver-textdocument: 1.0.16
+      vscode-uri: 3.2.0
+    optionalDependencies:
+      typescript: 7.1.2
+
+  '@volar/source-map@2.4.36': {}
+
+  '@volar/typescript@2.4.36(typescript@7.1.2)':
+    dependencies:
+      '@volar/language-core': 2.4.36
+      '@volar/language-service': 2.4.36(typescript@7.1.2)
+      path-browserify: 1.0.1
+      vscode-uri: 3.2.0
+    optionalDependencies:
+      typescript: 7.1.2
 
   acorn@8.19.2: {}
 
@@ -3258,6 +3384,8 @@ snapshots:
   jsesc@3.1.0: {}
 
   json5@2.2.3: {}
+
+  jsonc-parser@3.3.1: {}
 
   kleur@4.1.5: {}
 
@@ -3434,6 +3562,8 @@ snapshots:
   parse5@8.0.1:
     dependencies:
       entities: 8.1.0
+
+  path-browserify@1.0.1: {}
 
   path-to-regexp@6.3.0: {}
 
@@ -3730,6 +3860,19 @@ snapshots:
     optionalDependencies:
       esbuild: 0.28.2
       fsevents: 2.3.3
+
+  vscode-jsonrpc@10.0.2: {}
+
+  vscode-languageserver-protocol@3.18.7:
+    dependencies:
+      vscode-jsonrpc: 10.0.2
+      vscode-languageserver-types: 3.18.6
+
+  vscode-languageserver-textdocument@1.0.16: {}
+
+  vscode-languageserver-types@3.18.6: {}
+
+  vscode-uri@3.2.0: {}
 
   webpack-virtual-modules@0.6.2: {}
 

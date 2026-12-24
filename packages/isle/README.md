@@ -220,14 +220,14 @@ veriss が判定できるように、操作の行は inline に並べず grid �
 ## 型検査
 
 `isle check` は isle の compiler の診断だけを見ます。TypeScript の型は TSRX の `tsrx-tsc`（`@tsrx/typescript-plugin`）
-で検査できます。isle 用の投影はまだ無いので、同じ文法を TSX に投影する `@tsrx/react` を使い、JSX の型は
-`isle/jsx-runtime` から取ります。repo の TypeScript は 7.1.2 です。TypeScript 7 では `tsrx-tsc` が native の `tsc` を
-`--runExternalCode` で動かし、`.tsrx` は `@tsrx/content-mapper` で読むので、tsconfig の top level に `contentMappers` が
-要ります（TypeScript 5.9 と 6 はこの key を無視し、`plugins` の経路で読みます）。
+で検査します。投影は isle の `isle/tsrx` で、TSRX を TSX にし、`@try` や `@for` の補助の型を `isle/tsrx-types` から、
+JSX の型を `isle/jsx-runtime` から取ります。React も `@types/react` も要りません。TypeScript 7 では `tsrx-tsc` が
+native の `tsc` を `--runExternalCode` で動かし、`.tsrx` は `@tsrx/content-mapper` で読むので、tsconfig の top level に
+`contentMappers` が要ります（TypeScript 5.9 と 6 はこの key を無視し、`plugins` の経路で読みます）。
 
 ```json
 {
-  "tsrx": { "compiler": "@tsrx/react", "platform": "web" },
+  "tsrx": { "compiler": "isle/tsrx", "platform": "web" },
   "contentMappers": [{ "package": "@tsrx/content-mapper", "extensions": [".tsrx"] }],
   "compilerOptions": {
     "strict": true, "noEmit": true, "module": "preserve", "moduleResolution": "bundler",
@@ -237,20 +237,18 @@ veriss が判定できるように、操作の行は inline に並べず grid �
 }
 ```
 
-2026-12-23 に typescript 7.1.2、`@tsrx/typescript-plugin` 0.7.28、`@tsrx/content-mapper` 0.1.6、`@tsrx/react` 0.5.21、
-`@types/react` 19.2.7 で examples の `.tsrx` 14 file を検査しました。
-- 14 file すべてが通ります。typescript 6.0.3 でも同じです。
-- 後から足した feed（async の component の `@try`、ADR 0012）も 7.1.2 で通ります。block の宣言で await した値の型の
-  誤り（`number` の宣言への `string`）は、`.tsrx` の元の位置で TS2322 になります。6.0.3 では確かめていません。
-- 最初は Choice.tsrx の `@try` / `@catch` が 7.1.2 でだけ TS2769 になりました。
-  - 原因は、isle の `JSX.Element` が `unknown` だったことです。借りている `@tsrx/react` の投影は、`@catch` が描くものを
-    `ReactNode` と照合します。JSX の型を React のものにすると消えたので、tsrx の不具合ではありません。
-  - 6.0.3 で出なかったのは、6 系の経路が元の file に対応しない生成コードのエラーを報告しないためだと考えています（推測です）。
-  - `JSX.Element` を `any` にして直しました。isle の compiler は markup を値として使うことを `E_ISLE_JSX_VALUE` で拒むので、
-    `any` にしても型検査で失うものはありません。
-- 型の誤り 3 つ（`string` への `number` の代入、handler での `number` の track への `string` の代入、未定義の名前）は、
-  7.1.2 でも正しい行で検出されます。
-- 2026-12-20 の typescript 6.0.3 での確認では、当時の examples の 5 file が通り、同じ 3 つの誤りを含む file だけが exit 2 でした。
+この package の `tsconfig.examples.json` がこの形で、`test/typecheck.test.mjs` が examples を検査します。
+
+2026-12-24 に typescript 7.1.2、`@tsrx/typescript-plugin` 0.7.28、`@tsrx/content-mapper` 0.1.6 で確かめました。
+- examples の `.tsrx` 15 file すべてが通り、検査が読む file に React のものはありません。typescript 6.0.3 でも同じです。
+- 型の誤り 6 つが `.tsrx` の元の行で出ます（`test/fixtures/typecheck`）。`string` への `number` の代入、handler での
+  `number` の track への `string` の代入、未定義の名前、`@for` の item の型の誤り、`@try` の block で await した値の型の
+  誤り、`@catch` の `unknown` の値の property。`index i` は number です。
+- 2026-12-23 までは `@tsrx/react` の投影を借りていました（`"compiler": "@tsrx/react"` と `@types/react`）。同じ 6 つの誤りは
+  どちらの投影でも同じ行・同じ文で出ます。`JSX.Element` が `any` なのは、その投影が `@catch` の描くものを `ReactNode`
+  と照合するためで、借りる構成のままでも通るように残しています。isle の compiler は markup を値として使うことを
+  `E_ISLE_JSX_VALUE` で拒むので、`any` で失うものはありません。
+- 属性の型はゆるく、`on*` の handler が受け取る event の型と、`class` などいくつかの属性だけを見ます。
 
 `@tsrx/solid` の投影は `@for` の index を `Accessor<number>` にするので、`index i` を数として使う isle の file が通りません。
 `@solidjs/compiler` の `projectTsrxForTypecheck` は native binding の experimental な API で、Solid の意味で投影します。
@@ -304,6 +302,6 @@ region の DOM を残して書き換えるようにした後は 5,114 B（gzip 2
 ## 未実装
 
 - server action の policy の宣言（ADR 0011 の「今回入れなかったもの」）。
-- isle 用の型の投影とエディターの支援。今は `@tsrx/react` の投影を借りる（上の「型検査」）。
+- エディターの支援は確かめていません（`@tsrx/typescript-plugin` を language service として使う経路）。属性の型はゆるいままです。
 - handler は module の取得後に走るので、`event.preventDefault()` は効きません（`submit` だけ loader が止めます）。
 - 行や分岐の中に `@if` / `@for` を持つ region は、HTML が変わると作り直します（中の input の入力は残りません）。
