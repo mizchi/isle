@@ -142,3 +142,28 @@ export async function Feed() @{
   assert.deepEqual(diagnose(`export async function A() @{\n <div data-isle-reload="soon">@try { const x = await fetch('/'); <p>{x.status}</p> } @pending { <p/> }</div> }`), ['E_ISLE_RELOAD']);
   assert.deepEqual(diagnose(`export async function A() @{\n <div data-isle-reload="keep"><section>@try { const x = await fetch('/'); <p>{x.status}</p> } @pending { <p/> }</section></div> }`), ['E_ISLE_RELOAD']);
 });
+
+test('data-isle-load="visible" on the element holding the @try starts the block when that element is seen', async () => {
+  const feed = `import { listPosts } from './posts.server.ts';
+export async function Feed() @{
+  <section>
+    <div class="slot" data-isle-load="visible" data-isle-reload="keep">
+      @try {
+        const result = await listPosts({});
+        <p>{result.value.length}</p>
+      } @pending {
+        <p class="loading">Loading…</p>
+      }
+    </div>
+  </section>
+}`;
+  const { result } = await compiled(feed);
+  assert.deepEqual(result.diagnostics, []);
+  const { Feed } = await load(result.server.replace(/^import .*\.server\.ts['"];?$/m, ''));
+  assert.match(Feed({}, { id: 'f0' }), /<div class="slot"><!--\[0-->/);
+  const mod = await load(result.client.Feed.replace(/^import \{ listPosts \} from .*$/m, 'const listPosts = async () => ({ ok: true, value: [] });'));
+  assert.deepEqual(mod.a[0].slice(4), [1, 1]);
+  const diagnose = source => compile(source, 'A.tsrx').diagnostics.map(d => d.code);
+  assert.deepEqual(diagnose(`export async function A() @{\n <div data-isle-load="idle">@try { const x = await fetch('/'); <p>{x.status}</p> } @pending { <p/> }</div> }`), ['E_ISLE_LOAD']);
+  assert.deepEqual(diagnose(`export async function A() @{\n <div data-isle-load="visible"><section>@try { const x = await fetch('/'); <p>{x.status}</p> } @pending { <p/> }</section></div> }`), ['E_ISLE_LOAD']);
+});

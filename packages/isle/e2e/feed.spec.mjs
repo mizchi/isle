@@ -79,3 +79,25 @@ test('data-isle-reload="keep" keeps the posts on the page, aria-busy, while anot
   await expect(archive.locator('.slot')).not.toHaveAttribute('aria-busy', /.*/);
   expect(await archive.locator('.more').boundingBox()).toEqual(before);
 });
+
+test('data-isle-load="visible" reads nothing until the list is seen, then reads it with the state as it is then', async ({ page }) => {
+  const reads = [];
+  page.on('request', request => { if (request.url().includes('/__isle/action/')) reads.push(request.postData() ?? ''); });
+  const later = page.locator('.later');
+  await page.goto(URL);
+  // Feed and Archive read when the page loads; Later's list is below the fold.
+  await expect(page.locator('.feed .posts li')).toHaveCount(3);
+  await expect(page.locator('.archive .posts li')).toHaveCount(3);
+  await page.waitForTimeout(300);
+  expect(reads.length).toBe(2);
+  await expect(later.locator('.note')).toHaveText('Loading posts…');
+  // A choice before it is seen reads nothing yet.
+  await later.getByRole('button', { name: 'CSS' }).click();
+  await expect(later.getByRole('button', { name: 'CSS' })).toHaveAttribute('aria-pressed', 'true');
+  await page.waitForTimeout(300);
+  expect(reads.length).toBe(2);
+  await later.locator('.slot').scrollIntoViewIfNeeded();
+  await expect(later.locator('.posts li')).toHaveText(['Layout contracts, checked statically']);
+  expect(reads.length).toBe(3);
+  expect(reads[2]).toContain('css');
+});

@@ -3,7 +3,8 @@
 // handler, and recomputes only the bindings that read a track the handler touched. The setup never runs here.
 // An async component (data-isle-a) is the exception: its client module is fetched when the loader starts, and each of
 // its @try blocks with @pending is rendered in the place of @pending; when a handler changes a track a block reads,
-// @pending shows again while the block runs again.
+// @pending shows again while the block runs again. A region with data-isle-load="visible" first runs when its element
+// is seen.
 
 /** @typedef {[() => Promise<any>, (() => Promise<any>)[]]} ComponentChunks */
 
@@ -35,7 +36,16 @@ async function load(root, components) {
   try {
     const state = stateOf(root);
     const mod = await components[state.name][0]();
-    for (const region of mod.a) rerender(root, state, region, false);
+    for (const region of mod.a) {
+      if (!region[5]) { rerender(root, state, region, false); continue; }
+      // (data-isle-load="visible": the first run waits until the element holding the region is seen.)
+      const observer = new IntersectionObserver(entries => {
+        if (!entries.some(entry => entry.isIntersecting)) return;
+        observer.disconnect();
+        rerender(root, state, region, false);
+      });
+      observer.observe(mark(root, state, region[0]).parentElement);
+    }
   } catch (error) { reportError(error); }
 }
 
@@ -140,7 +150,8 @@ function update(root, state, mod, touched, old) {
   }
   for (const region of mod.a ?? []) {
     const deps = region[3];
-    if (deps.some(d => touched.has(d)) && deps.some(d => JSON.stringify(s[d]) !== JSON.stringify(old[d]))) rerender(root, state, region, true);
+    // A region that has not started yet (data-isle-load) reads the state when it starts.
+    if (state.runs.has(region[0]) && deps.some(d => touched.has(d)) && deps.some(d => JSON.stringify(s[d]) !== JSON.stringify(old[d]))) rerender(root, state, region, true);
   }
 }
 

@@ -94,3 +94,15 @@ option にする案がある。既定は loader の開始時。
 - streaming の SSR、request のときの server での描画。
 - `@catch` の `reset`（再試行）、`@finally`。
 - 切り替えの時系列の検査（ADR 0004 の後半、旧 ADR 0005）。
+
+## 追記: 読み込みを始める時機（2026-12-24）
+
+「決めたこと」の 3 で後回しにした、始める時機の指定を足した。
+
+- `@try` を直接持つ要素に `data-isle-load="visible"` を書くと、その要素が画面に入ったとき（IntersectionObserver）に block を
+  初めて走らせる。それまではページの `@pending` が出たまま。`data-isle-reload` と同じく compiler が読んで HTML から取り除き、
+  "visible" 以外の値や `@try` を直接持たない要素では `E_ISLE_LOAD`。
+- 画面に入る前に handler が track を変えても読まない。入ったときに、その時点の state で読む。
+- client module は loader の開始時に取る（handler と同じ module なので、画面に入るまで遅らせても取得は減らない）。
+- feed の example の Later で確かめた。読み込みが画面に入るまで起きないこと、その前に選んだ話題で読むことを e2e で見る。
+  "visible" の指定を無視する変更と、始まっていない region を読み直す変更は、どちらも e2e で落ちる。

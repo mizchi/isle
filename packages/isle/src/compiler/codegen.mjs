@@ -329,8 +329,13 @@ export function generateComponent(component, source, options, diagnostics, world
   // starts, and puts what it renders there, or @catch where it throws. The block's declarations may await. When a
   // handler changes a track it reads, the browser shows @pending again and runs the block again.
   const asyncRegions = [];
-  // data-isle-reload="keep" attributes, and whether an element holding one holds a @try with @pending.
-  const reloads = new Map();
+  // The region attributes (data-isle-reload="keep", data-isle-load="visible"), and whether the element holding one
+  // holds a @try with @pending.
+  const REGION_ATTRIBUTES = {
+    'data-isle-reload': { value: 'keep', code: 'E_ISLE_RELOAD', what: 'the result stays while the block runs again' },
+    'data-isle-load': { value: 'visible', code: 'E_ISLE_LOAD', what: 'the block starts when its element is seen' },
+  };
+  const regionAttributes = new Map();
   let awaits = false;
   const emitAsync = (node, ctx) => {
     const none = { code: '', deps: new Set(), compiled: [] };
@@ -365,9 +370,10 @@ export function generateComponent(component, source, options, diagnostics, world
     const id = markers++;
     const body = declarations.join('') + block.code;
     const param = handler?.param ? renamePattern(handler.param, source) : '$e';
-    const keep = Boolean(ctx.reload);
-    if (keep) reloads.set(ctx.reload, true);
-    asyncRegions.push({ id, keep, deps: [...deps], fn: `async function $a${id}($S,$P,$K){let $h='',$b=0;${caught ? `try{${body}}catch(${param}){$h='';$b=1;${caught.code}}` : body}return [$b,$h];}\nfunction $p${id}($S,$P,$K){let $h='';${waiting.code}return $h;}` });
+    const own = ctx.regionAttributes ?? {};
+    for (const attr of Object.values(own)) regionAttributes.set(attr, true);
+    const keep = Boolean(own['data-isle-reload']), visible = Boolean(own['data-isle-load']);
+    asyncRegions.push({ id, keep, visible, deps: [...deps], fn: `async function $a${id}($S,$P,$K){let $h='',$b=0;${caught ? `try{${body}}catch(${param}){$h='';$b=1;${caught.code}}` : body}return [$b,$h];}\nfunction $p${id}($S,$P,$K){let $h='';${waiting.code}return $h;}` });
     for (const c of [...compiled, ...block.compiled, ...waiting.compiled, ...(caught?.compiled ?? [])]) useInClient(c);
     return { code: `$h+='<!--[${id}-->';${waiting.code}$h+='<!--]${id}-->';`, deps: new Set(), compiled: waiting.compiled };
   };
@@ -412,7 +418,7 @@ export function generateComponent(component, source, options, diagnostics, world
     const hash = ctx.hashes.join(' ');
     let form = null;
     const projected = ctx.form ? fieldAttributes(node, tag, ctx.form) : [];
-    let reload = null;
+    const own = {};
     for (const attr of opening.attributes) {
       if (attr.type !== 'JSXAttribute' || attr.name.type !== 'JSXIdentifier') {
         fail(attr, 'E_ISLE_ATTRIBUTE', 'Spread and namespaced attributes are not supported.');
@@ -425,9 +431,10 @@ export function generateComponent(component, source, options, diagnostics, world
         continue;
       }
       if (name === 'data-veriss' && options.contracts !== 'keep') continue;
-      if (name === 'data-isle-reload') {
-        if (attr.value?.type !== 'Literal' && attr.value?.type !== 'StringLiteral' || attr.value.value !== 'keep') fail(attr, 'E_ISLE_RELOAD', '`data-isle-reload` takes "keep": the result stays while the block runs again.');
-        else reloads.set(attr, false), reload = attr;
+      if (Object.hasOwn(REGION_ATTRIBUTES, name)) {
+        const rule = REGION_ATTRIBUTES[name];
+        if (attr.value?.type !== 'Literal' && attr.value?.type !== 'StringLiteral' || attr.value.value !== rule.value) fail(attr, rule.code, `\`${name}\` takes "${rule.value}": ${rule.what}.`);
+        else regionAttributes.set(attr, false), own[name] = attr;
         continue;
       }
       // A form's action names a server action: the form posts to it, with JavaScript or without (the server answers
@@ -484,7 +491,7 @@ export function generateComponent(component, source, options, diagnostics, world
     if (isRoot && resumableHere) code += `$h+=' data-isle="${component.name} '+$esc($id)+'"';`;
     if (isRoot && component.async) code += `$h+=' data-isle-a';`;
     code += `$h+='>';`;
-    const children = emitNodes(node.children, { ...ctx, ...(form ? { form } : {}), reload });
+    const children = emitNodes(node.children, { ...ctx, ...(form ? { form } : {}), regionAttributes: own });
     if (VOID.has(tag)) {
       if (node.children.some(c => c.type !== 'JSXText' || jsxText(c.value))) fail(node, 'E_ISLE_VOID', `\`<${tag}>\` has no children.`);
     } else {
@@ -645,7 +652,7 @@ export function generateComponent(component, source, options, diagnostics, world
   const rootCtx = { top: true, loops: new Map(), hashes: [], calls: new Set(), boundary: [] };
   const root = emitElement(component.root, rootCtx);
   flushPending();
-  for (const [attr, used] of reloads) if (!used) fail(attr, 'E_ISLE_RELOAD', '`data-isle-reload` belongs on the element that holds a @try with @pending.');
+  for (const [attr, used] of regionAttributes) if (!used) fail(attr, REGION_ATTRIBUTES[attr.name.name].code, `\`${attr.name.name}\` belongs on the element that holds a @try with @pending.`);
   if (component.async && !awaits) fail(component.node, 'E_ISLE_ASYNC', `\`${component.name}\` is async: it awaits in the block of a @try with @pending, which it does not have.`);
   for (const h of handlers) useInClient(h);
 
@@ -695,7 +702,7 @@ export function generateComponent(component, source, options, diagnostics, world
     `export const b=[${bindings.map(b => `[${str(b.deps)},${str(b.kind[0])},${b.id},${str(b.attr)},${b.kind === 'if' || b.kind === 'for' ? `$r${b.id}` : b.fn}]`).join(',')}];`,
     `export const w=[${handlers.map(h => str(touches(h.id))).join(',')}];`,
     ...asyncRegions.map(r => r.fn),
-    asyncRegions.length ? `export const a=[${asyncRegions.map(r => `[${r.id},$a${r.id},$p${r.id},${str(r.deps)},${r.keep ? 1 : 0}]`).join(',')}];` : '',
+    asyncRegions.length ? `export const a=[${asyncRegions.map(r => `[${r.id},$a${r.id},$p${r.id},${str(r.deps)},${r.keep ? 1 : 0},${r.visible ? 1 : 0}]`).join(',')}];` : '',
     [...derived.keys()].length ? `export {${[...derived.keys()].map(n => `$d_${n}`).join(',')}};` : '',
   ].filter(Boolean).join('\n') : null;
 

@@ -56,6 +56,8 @@ component を `async function` にすると、`@try` の block の先頭の `con
   `@pending` に戻って block を走らせ直します。先に始めた読み込みが後から終わっても、新しい結果を上書きしません。
 - `@try` を直接持つ要素に `data-isle-reload="keep"` を書くと、読み直しの間は `@pending` に戻らず前の結果を残し、その要素に
   `aria-busy="true"` が付きます（`[aria-busy="true"]` で見た目を変えられます）。
+- 同じ要素に `data-isle-load="visible"` を書くと、その要素が画面に入ったときに初めて読み込みます。それまでに track が変わっても
+  読まず、入ったときの値で読みます。
 - `@pending` と block で後ろの要素が動かないことは、その要素に `data-veriss="noshift: …"` を書くと veriss が検査します。
 
 ## component の入れ子
@@ -290,12 +292,12 @@ script は 331 B でした（client module と handler は同じ）。
 持たないページも、この 285 B（gzip 102 B）を読み込みます。
 2026-12-24 に track を読む block の読み直しを足した後は 3,996 B（gzip 1,857）です（さらに 339 B、gzip 115 B）。
 `data-isle-reload="keep"` を足した後は 4,140 B（gzip 1,920）です（さらに 144 B、gzip 63 B）。
+`data-isle-load="visible"` を足した後は 4,311 B（gzip 1,994）です（さらに 171 B、gzip 74 B）。
 
 新実装の読み込み時の JS は loader 全体で（入れ子の root を飛ばす処理と、溜めた event を流す処理を含む）、旧実装は loader を分けて最初の操作で runtime を取りに行く形です。
 
 ## 未実装
 
-- 読み込みを始める時機の指定（`visible` など）。
 - server action の policy の宣言、field の名前でなく label でエラーを出すこと（ADR 0011 の「今回入れなかったもの」）。
 - isle 用の型の投影とエディターの支援。今は `@tsrx/react` の投影を借りる（上の「型検査」）。
 - handler は module の取得後に走るので、`event.preventDefault()` は効きません（`submit` だけ loader が止めます）。
