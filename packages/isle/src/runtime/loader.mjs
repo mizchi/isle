@@ -191,24 +191,62 @@ function place(parent, at, end, nodes) {
 }
 
 // The same region (one branch, one row) with new HTML keeps its elements: their attributes and text change, so an
-// input keeps its focus and what was typed unless its value changes. (Not where it holds a region of its own: which
-// of its rows or branches a node was is not in the DOM, so that is built anew.)
+// input keeps its focus and what was typed unless its value changes. A block inside it is matched by its marks: the
+// branch it took is kept or built anew, a @for's rows are matched by key.
 function patch(olds, html) {
-  return /<!--[[(]/.test(html.replace(/^<!--\(\d+-->/, '')) ? parse(html) : morph(olds, parse(html));
+  return morph(olds, parse(html));
 }
 
 function morph(olds, news) {
-  return news.map((n, i) => {
-    const o = olds[i];
-    if (!o || o.nodeName !== n.nodeName || (o.nodeType === 1 && o.getAttribute('data-isle') !== n.getAttribute('data-isle'))) return n;
-    if (o.nodeType !== 1) { if (o.data !== n.data) o.data = n.data; return o; }
-    // (A client child's subtree is its own.)
-    if (o.hasAttribute('data-isle')) return o;
-    for (const { name } of [...o.attributes]) if (!n.hasAttribute(name)) setAttribute(o, name, null);
-    for (const { name, value } of n.attributes) if (o.getAttribute(name) !== value) setAttribute(o, name, value);
-    place(o, o.firstChild, null, morph([...o.childNodes], [...n.childNodes]));
-    return o;
-  });
+  const before = items(olds);
+  return items(news).flatMap((n, i) => match(before[i], n));
+}
+
+function match(o, n) {
+  if (Array.isArray(n)) {
+    if (!Array.isArray(o) || o[0].data !== n[0].data) return flat(n);
+    if (n[0].data !== '*') return [o[0], ...morph(o[1], n[1]), o[2]];
+    const kept = new Map(rowsOf(o[1]).map(row => [row[0].data, row]));
+    return [o[0], ...rowsOf(n[1]).flatMap(row => {
+      const old = kept.get(row[0].data);
+      if (!old) return row.flatMap(flat);
+      kept.delete(row[0].data);
+      return [old[0], ...morph(old.slice(1).flatMap(flat), row.slice(1).flatMap(flat))];
+    }), o[2]];
+  }
+  if (!o || Array.isArray(o) || o.nodeName !== n.nodeName || (o.nodeType === 1 && o.getAttribute('data-isle') !== n.getAttribute('data-isle'))) return [n];
+  if (o.nodeType !== 1) { if (o.data !== n.data) o.data = n.data; return [o]; }
+  // (A client child's subtree is its own.)
+  if (o.hasAttribute('data-isle')) return [o];
+  for (const { name } of [...o.attributes]) if (!n.hasAttribute(name)) setAttribute(o, name, null);
+  for (const { name, value } of n.attributes) if (o.getAttribute(name) !== value) setAttribute(o, name, value);
+  place(o, o.firstChild, null, morph([...o.childNodes], [...n.childNodes]));
+  return [o];
+}
+
+// 1 where a mark opens a block (a branch `?N`, a @for `*`), -1 where one closes.
+const depth = n => (n?.nodeType !== 8 ? 0 : n.data[0] === '?' || n.data === '*' ? 1 : n.data === '/?' || n.data === '/*' ? -1 : 0);
+// Sibling nodes as items: a node, or a block [open, its nodes, close].
+function items(nodes) {
+  const out = [];
+  for (let i = 0; i < nodes.length; i++) {
+    if (depth(nodes[i]) !== 1) { out.push(nodes[i]); continue; }
+    let level = 1, j = i;
+    while (level && j < nodes.length - 1) level += depth(nodes[++j]);
+    out.push([nodes[i], nodes.slice(i + 1, j), nodes[j]]);
+    i = j;
+  }
+  return out;
+}
+const flat = item => (Array.isArray(item) ? [item[0], ...item[1], item[2]] : [item]);
+// A @for's rows: each its `=key` mark and its items.
+function rowsOf(nodes) {
+  const out = [];
+  for (const item of items(nodes)) {
+    if (!Array.isArray(item) && item.nodeType === 8 && item.data[0] === '=') out.push([item]);
+    else out.at(-1)?.push(item);
+  }
+  return out;
 }
 
 function mark(root, state, id) {

@@ -57,7 +57,7 @@ test('the client module renders the block with the action through its stub, and 
   assert.equal(id, 0);
   const [branch, html] = await render([], { heading: 'Posts' }, {});
   assert.equal(branch, 0);
-  assert.match(html, /^<ul><li>First<\/li><li>Second &lt;b&gt;<\/li><\/ul>$/);
+  assert.match(html, /^<ul><!--\*--><!--=number%3A1--><li>First<\/li><!--=number%3A2--><li>Second &lt;b&gt;<\/li><!--\/\*--><\/ul>$/);
   // Thrown halfway through the markup: what the block wrote is dropped.
   answer = { ok: true, value: [{ id: 1, title: 'First' }, null] };
   const [half, written] = await render([], { heading: 'Posts' }, {});
@@ -110,7 +110,7 @@ export async function Feed() @{
   assert.deepEqual(deps, [0]);
   assert.deepEqual(mod.w[0], [0]);
   assert.equal(pending(['css'], {}, {}), '<p class="loading">Loading css…</p>');
-  assert.deepEqual(await render(['css'], {}, {}), [0, '<ul><li>On css</li></ul>']);
+  assert.deepEqual(await render(['css'], {}, {}), [0, '<ul><!--*--><!--=number%3A1--><li>On css</li><!--/*--></ul>']);
 });
 
 test('data-isle-reload="keep" on the element holding the @try keeps the result while the block runs again', async () => {

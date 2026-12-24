@@ -272,14 +272,15 @@ client かどうかは track か handler の有無で決まり、`explain` の `
 component は snapshot も client module も作りません。
 
 HTML の印は次のとおりです。`<!--[N-->…<!--]N-->` が track を読むテキストと region、`<!--(N-->…<!--)N-->` が
-`@for` の行、`data-isle-b` が動的な属性、`data-isle-on` が handler、`data-isle-c` が行の handler が捕まえた値です。
+`@for` の行、region の中の `<!--?N-->…<!--/?-->` と `<!--*-->…<!--/*-->` が選んだ分岐と `@for`（行の前に `<!--=key-->`）、
+`data-isle-b` が動的な属性、`data-isle-on` が handler、`data-isle-c` が行の handler が捕まえた値です。
 track を読む `@if` / `@for` は region になり、server module と client module が同じ関数で HTML を作ります。browser
 は handler が track に書いた次の microtask と handler の終わりに、触れた track を読む binding だけを計算し直し、HTML が
 変わったものだけを差し替えます。async の handler が `await` の前に書いた値（送信中の表示など）は、待つ間に出ます。
 `items.value.push(…)` のような書き換えは、遅くとも handler の終わりに出ます。`@for` は key が残る行の DOM を、`@if` は同じ分岐の
 DOM を残し、HTML が変わった属性と文字だけを書き換えます。そのため、行の番号や件数の表示が変わっても、中の input は入力と focus
-を保ちます。分岐が変わったときと、行や分岐の中にさらに `@if` / `@for` があるときは、作り直します（どの子の行・分岐だったかは
-DOM から分からないため）。
+を保ちます。分岐が変わったときは作り直します。region の中の `@if` / `@for` には、選んだ分岐と行の key を表す印が付き
+（`<!--?N-->`、`<!--*-->`、`<!--=key-->`、ADR 0013）、同じ規則で分岐ごと・key ごとに書き換えます。
 
 ## 配信量（2026-12-20 に測定）
 
@@ -302,6 +303,7 @@ script は 331 B でした（client module と handler は同じ）。
 `data-isle-reload="keep"` を足した後は 4,140 B（gzip 1,920）です（さらに 144 B、gzip 63 B）。
 `data-isle-load="visible"` を足した後は 4,311 B（gzip 1,994）です（さらに 171 B、gzip 74 B）。
 region の DOM を残して書き換えるようにした後は 5,114 B（gzip 2,303）です（さらに 803 B、gzip 309 B）。
+入れ子の block を印で対応させた後は 5,918 B（gzip 2,574）です（さらに 804 B、gzip 271 B）。
 
 新実装の読み込み時の JS は loader 全体で（入れ子の root を飛ばす処理と、溜めた event を流す処理を含む）、旧実装は loader を分けて最初の操作で runtime を取りに行く形です。
 
@@ -310,4 +312,4 @@ region の DOM を残して書き換えるようにした後は 5,114 B（gzip 2
 - server action の policy の宣言（ADR 0011 の「今回入れなかったもの」）。
 - TypeScript 7 の language server でのエディターの支援は確かめていません。属性の値の型は要素ごとに見ません（`type` の値など）。
 - handler は module の取得後に走るので、`event.preventDefault()` は効きません（`submit` だけ loader が止めます）。
-- 行や分岐の中に `@if` / `@for` を持つ region は、HTML が変わると作り直します（中の input の入力は残りません）。
+- `@try` に `@pending` がある block は、読み直すたびに作り直します（`data-isle-reload="keep"` でも、中の input の入力は残りません）。

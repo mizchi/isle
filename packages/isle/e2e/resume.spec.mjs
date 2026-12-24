@@ -40,15 +40,19 @@ test('a counter resumes on its first click without running its setup in the brow
 
 test('a list resumes: @if shows its branch, @for keeps the rows whose HTML is unchanged', async ({ page }) => {
   await page.goto('http://127.0.0.1:4283/');
-  const rows = page.locator('ul > li');
+  const rows = page.locator('ul:not(.notes) > li');
   await expect(rows).toHaveText(['1. Read the ADR Remove', '2. Write a test Remove', '3. Ship the core Remove']);
   await expect(page.locator('p.hint')).toHaveCount(0);
 
   await page.getByRole('button', { name: 'Show hint' }).click();
   await expect(page.locator('p.hint')).toHaveText('Remove a row with its button (3 left).');
   // The branch stays when a row goes: its text changes, and the note keeps what was typed and its focus.
-  const note = page.getByRole('textbox', { name: 'Note' });
+  const note = page.getByRole('textbox', { name: 'Note', exact: true });
   await note.fill('buy milk');
+  // A @for inside the branch keeps each row's input by key; an @if inside it builds a branch it switches to anew.
+  await page.getByRole('textbox', { name: 'Note on Read the ADR' }).fill('first');
+  await page.getByRole('textbox', { name: 'Note on Ship the core' }).fill('last');
+  await page.getByRole('textbox', { name: 'Many items' }).fill('many');
   await expect(page.getByRole('button', { name: 'Hide hint' })).toBeVisible();
 
   const kept = await rows.nth(0).elementHandle();
@@ -57,6 +61,10 @@ test('a list resumes: @if shows its branch, @for keeps the rows whose HTML is un
   expect(await kept.evaluate(el => el.isConnected)).toBe(true);
   await expect(page.locator('p.hint')).toHaveText('Remove a row with its button (2 left).');
   await expect(note).toHaveValue('buy milk');
+  await expect(page.getByRole('textbox', { name: 'Note on Read the ADR' })).toHaveValue('first');
+  await expect(page.getByRole('textbox', { name: /^Note on / })).toHaveCount(2);
+  await expect(page.getByRole('textbox', { name: 'Many items' })).toHaveCount(0);
+  await expect(page.getByRole('textbox', { name: 'Few items' })).toHaveValue('');
 
   await page.getByRole('button', { name: 'Add' }).click();
   await expect(rows).toHaveText(['1. Read the ADR Remove', '2. Write a test Remove', '3. Item 4 Remove']);
@@ -65,6 +73,10 @@ test('a list resumes: @if shows its branch, @for keeps the rows whose HTML is un
   // A handler that changes the array in place, writing no track, is shown too.
   await page.getByRole('button', { name: 'Reverse' }).click();
   await expect(rows).toHaveText(['1. Item 4 Remove', '2. Write a test Remove', '3. Read the ADR Remove']);
+  // Reversed, each note stays with its item, not with its place.
+  await expect(page.getByRole('textbox', { name: /^Note on / }).first()).toHaveAccessibleName('Note on Item 4');
+  await expect(page.getByRole('textbox', { name: /^Note on / }).first()).toHaveValue('');
+  await expect(page.getByRole('textbox', { name: 'Note on Read the ADR' })).toHaveValue('first');
   await page.getByRole('button', { name: 'Reverse' }).click();
   await expect(rows).toHaveText(['1. Read the ADR Remove', '2. Write a test Remove', '3. Item 4 Remove']);
 
@@ -87,5 +99,5 @@ test('a list resumes: @if shows its branch, @for keeps the rows whose HTML is un
   await page.getByRole('button', { name: 'Show hint' }).click();
   await expect(note).toHaveValue('');
   // The scoped style reached the rows.
-  expect(await page.locator('ul > li').first().evaluate(el => getComputedStyle(el).display)).toBe('grid');
+  expect(await page.locator('ul:not(.notes) > li').first().evaluate(el => getComputedStyle(el).display)).toBe('grid');
 });

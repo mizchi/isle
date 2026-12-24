@@ -22,6 +22,8 @@ export const HELPERS = [
   `const $attr=(n,v)=>v==null||v===false?'':v===true?' '+n+'=""':' '+n+'="'+$esc(v)+'"';`,
   `const $cls=(v,x)=>{const c=v==null||typeof v==='boolean'?'':String(v);return c?c+' '+x:x};`,
   `const $key=(seen,key)=>{if(seen.has(key))throw new Error('isle: duplicate key '+String(key));seen.add(key);return key};`,
+  // A key as a comment can hold it (no `>`), and as two keys equal only when they are.
+  `const $mk=(seen,key)=>encodeURIComponent(typeof $key(seen,key)+':'+String(key));`,
   // Children are HTML the parent's code rendered; the mark is a registered symbol, so it holds across modules and no
   // JSON or string a page receives can carry it. Anything else given as children is text.
   `const $html=s=>({[Symbol.for('isle.html')]:s});`,
@@ -279,22 +281,25 @@ export function generateComponent(component, source, options, diagnostics, world
   };
 
   // A control-flow block is a region: when it reads no state its HTML is written inline; when it does, it is a
-  // function both modules share, and the browser re-renders it as a whole (a `@for` row by row, by key).
+  // function both modules share, and the browser re-renders it as a whole (a `@for` row by row, by key). A block
+  // inside another is written inline with marks the browser matches by (ADR 0013): `<!--?N-->…<!--/?-->` around
+  // the branch it took, `<!--*-->…<!--/*-->` around a `@for` and `<!--=key-->` before each of its rows.
   const emitRegion = (node, ctx) => {
     const inner = { ...ctx, top: false, calls: new Set(), boundary: [] };
+    const nested = !ctx.top;
     let body, kind;
     if (node.type === 'JSXIfExpression') {
       kind = 'if';
-      body = emitIf(node, inner);
+      body = emitIf(node, inner, nested);
     } else if (node.type === 'JSXSwitchExpression') {
       kind = 'if';
-      body = emitSwitch(node, inner);
+      body = emitSwitch(node, inner, nested);
     } else if (node.type === 'JSXTryExpression') {
       kind = 'if';
-      body = emitTry(node, inner);
+      body = emitTry(node, inner, nested);
     } else {
       kind = 'for';
-      body = emitFor(node, inner);
+      body = emitFor(node, inner, nested);
     }
     for (const name of inner.calls) ctx.calls.add(name);
     if (!(ctx.top && body.deps.size)) {
@@ -313,7 +318,12 @@ export function generateComponent(component, source, options, diagnostics, world
     return { code: `$h+='<!--[${id}-->'+${join}+'<!--]${id}-->';`, deps: body.deps, compiled: body.compiled };
   };
 
-  const emitIf = (node, ctx) => {
+  const branchMark = i => `$h+='<!--?${i}-->';`;
+  const BRANCH_END = "$h+='<!--/?-->';";
+  // The branches of an if-chain, marked when nested; a chain without a last else marks that it took none.
+  const markedChain = (chain, parts) => chain((code, i) => branchMark(i) + code) + (parts.at(-1)?.test !== null ? `else{${branchMark('')}}` : '');
+
+  const emitIf = (node, ctx, nested) => {
     const branches = [];
     for (let at = node; at; ) {
       if (at.type === 'BlockStatement') { branches.push({ test: null, body: at }); break; }
@@ -333,14 +343,14 @@ export function generateComponent(component, source, options, diagnostics, world
     const chain = wrap => parts.map((part, i) => `${i ? 'else ' : ''}${part.test === null ? '' : `if(${part.test})`}{${wrap(part.code, i)}}`).join('');
     return {
       deps, compiled,
-      inline: chain(code => code),
+      inline: nested ? markedChain(chain, parts) + BRANCH_END : chain(code => code),
       fn: () => `let $h='',$b=-1;${chain((code, i) => `$b=${i};${code}`)}return [$b,$h];`,
     };
   };
 
   // A switch has no fall-through in TSRX, so it is an if-chain on one evaluation of its value, @default last.
   let switches = 0;
-  const emitSwitch = (node, ctx) => {
+  const emitSwitch = (node, ctx, nested) => {
     const value = pureIn(node.discriminant, ctx.loops);
     const name = `$sw${switches++}`;
     const cases = [...node.cases.filter(c => c.test), ...node.cases.filter(c => !c.test)];
@@ -357,14 +367,14 @@ export function generateComponent(component, source, options, diagnostics, world
     const chain = wrap => `const ${name}=(${value.compiled.code});` + parts.map((part, i) => `${i ? 'else ' : ''}${part.test === null ? '' : `if(${part.test})`}{${wrap(part.code, i)}}`).join('');
     return {
       deps, compiled,
-      inline: `{${chain(code => code)}}`,
+      inline: nested ? `{${markedChain(chain, parts)}}${BRANCH_END}` : `{${chain(code => code)}}`,
       fn: () => `let $h='',$b=-1;${chain((code, i) => `$b=${i};${code}`)}return [$b,$h];`,
     };
   };
 
   // @try renders its block; when the block throws while rendering, the HTML it wrote so far is dropped and @catch
   // renders with the error. Rendering on the server and in the browser follows the same code.
-  const emitTry = (node, ctx) => {
+  const emitTry = (node, ctx, nested) => {
     const none = { deps: new Set(), compiled: [], inline: '', fn: () => "return [-1,''];" };
     if (node.pending) return fail(node.pending, 'E_ISLE_TRY_PENDING', '`@pending` waits for async rendering, which isle does not do yet.'), none;
     if (node.finalizer) return fail(node.finalizer, 'E_ISLE_TRY_FINALLY', '`@finally` is not supported yet.'), none;
@@ -379,7 +389,7 @@ export function generateComponent(component, source, options, diagnostics, world
     const run = (mark0, mark1) => `{const $t=$h;try{${mark0}${block.code}}catch(${param}){$h=$t;${mark1}${caught.code}}}`;
     return {
       deps, compiled: [...block.compiled, ...caught.compiled],
-      inline: run('', ''),
+      inline: nested ? run(branchMark(0), branchMark(1)) + BRANCH_END : run('', ''),
       fn: () => `let $h='',$b=0;${run('', '$b=1;')}return [$b,$h];`,
     };
   };
@@ -438,7 +448,7 @@ export function generateComponent(component, source, options, diagnostics, world
     return { code: `$h+='<!--[${id}-->';${waiting.code}$h+='<!--]${id}-->';`, deps: new Set(), compiled: waiting.compiled };
   };
 
-  const emitFor = (node, ctx) => {
+  const emitFor = (node, ctx, nested) => {
     const declaration = node.left;
     const pattern = declaration.declarations[0].id;
     const names = patternNames(pattern);
@@ -454,7 +464,9 @@ export function generateComponent(component, source, options, diagnostics, world
     const compiled = [right.compiled, ...(key ? [key.compiled] : []), ...body.compiled, ...(empty?.compiled ?? [])];
     const head = `for(const ${renamePattern(pattern, source)} of (${right.compiled.code}))`;
     const index = node.index ? `$l_${node.index.name}` : '$i';
-    const inline = `{let ${index}=0;${head}{${body.code}${index}++;}${empty ? `if(${index}===0){${empty.code}}` : ''}}`;
+    const inline = nested
+      ? `{let ${index}=0;const $seen=new Set();$h+='<!--*-->';${head}{$h+='<!--='+$mk($seen,${key ? key.compiled.code : index})+'-->';${body.code}${index}++;}${empty ? `if(${index}===0){$h+='<!--=-->';${empty.code}}` : ''}$h+='<!--/*-->';}`
+      : `{let ${index}=0;${head}{${body.code}${index}++;}${empty ? `if(${index}===0){${empty.code}}` : ''}}`;
     const fn = id => `const $rows=[],$seen=new Set();let ${index}=0;${head}{let $h='';${body.code}$rows.push([$key($seen,${key ? key.compiled.code : index}),'<!--(${id}-->'+$h+'<!--)${id}-->']);${index}++;}`
       + `${empty ? `if(!$rows.length){let $h='';${empty.code}$rows.push([null,'<!--(${id}-->'+$h+'<!--)${id}-->']);}` : ''}return $rows;`;
     return { deps, compiled, inline, fn };

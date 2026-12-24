@@ -27,6 +27,16 @@ export function List({ initial }: { initial: Item[] }) @{
       <div class="help">
         <p class="hint">Remove a row with its button ({items.value.length} left).</p>
         <input class="note" aria-label="Note" />
+        <ul class="notes" role="list">
+          @for (const item of items.value; key item.id) {
+            <li><input class="note" aria-label={`Note on ${item.title}`} /></li>
+          }
+        </ul>
+        @if (items.value.length > 2) {
+          <input class="note" aria-label="Many items" />
+        } @else {
+          <input class="note" aria-label="Few items" />
+        }
       </div>
     }
     <ul role="list">
@@ -40,6 +50,7 @@ export function List({ initial }: { initial: Item[] }) @{
       header { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
       ul { display: grid; gap: 4px; padding: 0; list-style: none; }
       .note { appearance: none; display: block; box-sizing: border-box; width: 100%; height: 32px; min-height: 32px; margin: 0; padding: 4px 8px; border: 1px solid #555; border-radius: 4px; }
+      .notes { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; margin: 0; padding: 0; list-style: none; }
       .row { display: grid; grid-template-columns: minmax(0, 1fr) 96px; gap: 8px; align-items: center; }
     </style>
   </section>
