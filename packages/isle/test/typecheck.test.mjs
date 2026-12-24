@@ -22,12 +22,15 @@ test('the examples type-check through isle/tsrx, which reads no React types', ()
   assert.deepEqual(files.filter(f => /react/i.test(f)), []);
 });
 
-test('a type error in a .tsrx file is reported at its own line: in a track, a handler, @for and a @try block', () => {
+test('a type error in a .tsrx file is reported at its own line: in a track, a handler, @for, a @try block, an attribute name', () => {
+  // (Attributes.tsrx also holds what must pass: either casing of a handler, data-* and aria-*, SVG, a custom element.)
   const { status, errors } = tsc('test/fixtures/typecheck/tsconfig.json');
   assert.equal(status, 2);
   assert.deepEqual(errors, [
     "test/fixtures/typecheck/AsyncBad.tsrx(4,13): error TS2322: Type 'string' is not assignable to type 'number'.",
     "test/fixtures/typecheck/AsyncBad.tsrx(9,11): error TS18046: 'error' is of type 'unknown'.",
+    "test/fixtures/typecheck/Attributes.tsrx(3,27): error TS2322: Type '{ type: string; onClik: () => void; children: string; }' is not assignable to type 'HtmlAttributes'.",
+    "test/fixtures/typecheck/Attributes.tsrx(5,20): error TS2322: Type '{ for: string; clas: string; children: string; }' is not assignable to type 'HtmlAttributes'.",
     "test/fixtures/typecheck/Bad.tsrx(10,9): error TS2304: Cannot find name 'missing'.",
     "test/fixtures/typecheck/Bad.tsrx(12,34): error TS2339: Property 'toUpperCase' does not exist on type 'number'.",
     "test/fixtures/typecheck/Bad.tsrx(5,9): error TS2322: Type 'number' is not assignable to type 'string'.",

@@ -248,7 +248,13 @@ native の `tsc` を `--runExternalCode` で動かし、`.tsrx` は `@tsrx/conte
   どちらの投影でも同じ行・同じ文で出ます。`JSX.Element` が `any` なのは、その投影が `@catch` の描くものを `ReactNode`
   と照合するためで、借りる構成のままでも通るように残しています。isle の compiler は markup を値として使うことを
   `E_ISLE_JSX_VALUE` で拒むので、`any` で失うものはありません。
-- 属性の型はゆるく、`on*` の handler が受け取る event の型と、`class` などいくつかの属性だけを見ます。
+- HTML の要素の属性は、HTML の仕様の属性名、`data-*`、`aria-*`、`GlobalEventHandlersEventMap` の event の handler
+  （`onKeyDown` でも `onKeydown` でもよい。compiler は名前を小文字にする）だけを受け付けます。綴りの誤り（`onClik`、`clas`）は
+  TS2322 になり、TypeScript が近い名前を示します。form の `action` は server action も受け付けます。SVG、MathML、
+  カスタム要素など `HTMLElementTagNameMap` にない tag の属性は見ません。属性の値は、`class` 以外は文字列・数・真偽値です。
+- エディターでは、TypeScript 6.0.3 の tsserver に `@tsrx/typescript-plugin` を読ませた構成で、`.tsrx` の診断、hover の
+  型、補完、定義への移動が元の位置で動くことを確かめました（tsserver を直接動かして）。TypeScript 7 の language server では
+  確かめていません。
 
 `@tsrx/solid` の投影は `@for` の index を `Accessor<number>` にするので、`index i` を数として使う isle の file が通りません。
 `@solidjs/compiler` の `projectTsrxForTypecheck` は native binding の experimental な API で、Solid の意味で投影します。
@@ -302,6 +308,6 @@ region の DOM を残して書き換えるようにした後は 5,114 B（gzip 2
 ## 未実装
 
 - server action の policy の宣言（ADR 0011 の「今回入れなかったもの」）。
-- エディターの支援は確かめていません（`@tsrx/typescript-plugin` を language service として使う経路）。属性の型はゆるいままです。
+- TypeScript 7 の language server でのエディターの支援は確かめていません。属性の値の型は要素ごとに見ません（`type` の値など）。
 - handler は module の取得後に走るので、`event.preventDefault()` は効きません（`submit` だけ loader が止めます）。
 - 行や分岐の中に `@if` / `@for` を持つ region は、HTML が変わると作り直します（中の input の入力は残りません）。
