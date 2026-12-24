@@ -272,7 +272,10 @@ HTML の印は次のとおりです。`<!--[N-->…<!--]N-->` が track を読�
 track を読む `@if` / `@for` は region になり、server module と client module が同じ関数で HTML を作ります。browser
 は handler が track に書いた次の microtask と handler の終わりに、触れた track を読む binding だけを計算し直し、HTML が
 変わったものだけを差し替えます。async の handler が `await` の前に書いた値（送信中の表示など）は、待つ間に出ます。
-`items.value.push(…)` のような書き換えは、遅くとも handler の終わりに出ます。`@for` は key と HTML が変わらない行の DOM を残します。
+`items.value.push(…)` のような書き換えは、遅くとも handler の終わりに出ます。`@for` は key が残る行の DOM を、`@if` は同じ分岐の
+DOM を残し、HTML が変わった属性と文字だけを書き換えます。そのため、行の番号や件数の表示が変わっても、中の input は入力と focus
+を保ちます。分岐が変わったときと、行や分岐の中にさらに `@if` / `@for` があるときは、作り直します（どの子の行・分岐だったかは
+DOM から分からないため）。
 
 ## 配信量（2026-12-20 に測定）
 
@@ -294,6 +297,7 @@ script は 331 B でした（client module と handler は同じ）。
 2026-12-24 に track を読む block の読み直しを足した後は 3,996 B（gzip 1,857）です（さらに 339 B、gzip 115 B）。
 `data-isle-reload="keep"` を足した後は 4,140 B（gzip 1,920）です（さらに 144 B、gzip 63 B）。
 `data-isle-load="visible"` を足した後は 4,311 B（gzip 1,994）です（さらに 171 B、gzip 74 B）。
+region の DOM を残して書き換えるようにした後は 5,114 B（gzip 2,303）です（さらに 803 B、gzip 309 B）。
 
 新実装の読み込み時の JS は loader 全体で（入れ子の root を飛ばす処理と、溜めた event を流す処理を含む）、旧実装は loader を分けて最初の操作で runtime を取りに行く形です。
 
@@ -302,4 +306,4 @@ script は 331 B でした（client module と handler は同じ）。
 - server action の policy の宣言（ADR 0011 の「今回入れなかったもの」）。
 - isle 用の型の投影とエディターの支援。今は `@tsrx/react` の投影を借りる（上の「型検査」）。
 - handler は module の取得後に走るので、`event.preventDefault()` は効きません（`submit` だけ loader が止めます）。
-- region の中の binding は細かく更新せず、region（`@for` なら行）ごと描き直します。
+- 行や分岐の中に `@if` / `@for` を持つ region は、HTML が変わると作り直します（中の input の入力は残りません）。

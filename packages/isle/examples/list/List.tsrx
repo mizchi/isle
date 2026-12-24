@@ -24,7 +24,10 @@ export function List({ initial }: { initial: Item[] }) @{
       <button type="button" onClick={reverse}>Reverse</button>
     </header>
     @if (open.value) {
-      <p class="hint">Remove a row with its button.</p>
+      <div class="help">
+        <p class="hint">Remove a row with its button ({items.value.length} left).</p>
+        <input class="note" aria-label="Note" />
+      </div>
     }
     <ul role="list">
       @for (const item of items.value; index i; key item.id) {
@@ -36,6 +39,7 @@ export function List({ initial }: { initial: Item[] }) @{
     <style>
       header { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
       ul { display: grid; gap: 4px; padding: 0; list-style: none; }
+      .note { appearance: none; display: block; box-sizing: border-box; width: 100%; height: 32px; min-height: 32px; margin: 0; padding: 4px 8px; border: 1px solid #555; border-radius: 4px; }
       .row { display: grid; grid-template-columns: minmax(0, 1fr) 96px; gap: 8px; align-items: center; }
     </style>
   </section>

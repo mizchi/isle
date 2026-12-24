@@ -45,13 +45,18 @@ test('a list resumes: @if shows its branch, @for keeps the rows whose HTML is un
   await expect(page.locator('p.hint')).toHaveCount(0);
 
   await page.getByRole('button', { name: 'Show hint' }).click();
-  await expect(page.locator('p.hint')).toHaveText('Remove a row with its button.');
+  await expect(page.locator('p.hint')).toHaveText('Remove a row with its button (3 left).');
+  // The branch stays when a row goes: its text changes, and the note keeps what was typed and its focus.
+  const note = page.getByRole('textbox', { name: 'Note' });
+  await note.fill('buy milk');
   await expect(page.getByRole('button', { name: 'Hide hint' })).toBeVisible();
 
   const kept = await rows.nth(0).elementHandle();
   await rows.nth(2).getByRole('button', { name: 'Remove' }).click();
   await expect(rows).toHaveText(['1. Read the ADR Remove', '2. Write a test Remove']);
   expect(await kept.evaluate(el => el.isConnected)).toBe(true);
+  await expect(page.locator('p.hint')).toHaveText('Remove a row with its button (2 left).');
+  await expect(note).toHaveValue('buy milk');
 
   await page.getByRole('button', { name: 'Add' }).click();
   await expect(rows).toHaveText(['1. Read the ADR Remove', '2. Write a test Remove', '3. Item 4 Remove']);
@@ -63,16 +68,24 @@ test('a list resumes: @if shows its branch, @for keeps the rows whose HTML is un
   await page.getByRole('button', { name: 'Reverse' }).click();
   await expect(rows).toHaveText(['1. Read the ADR Remove', '2. Write a test Remove', '3. Item 4 Remove']);
 
-  // Control: a row whose number changes is rebuilt, so the identity checks above are not vacuous.
+  // A row whose number changes keeps its elements: only its text changes, and its focused button keeps the focus.
   const renumbered = await rows.nth(1).elementHandle();
-  await rows.nth(0).getByRole('button', { name: 'Remove' }).click();
+  const button = rows.nth(2).getByRole('button', { name: 'Remove' });
+  const focused = await button.elementHandle();
+  await focused.evaluate(el => el.focus());
+  // (el.click() leaves the focus where it is.)
+  await rows.nth(0).getByRole('button', { name: 'Remove' }).evaluate(el => { el.click(); });
   await expect(rows).toHaveText(['1. Write a test Remove', '2. Item 4 Remove']);
-  expect(await renumbered.evaluate(el => el.isConnected)).toBe(false);
+  expect(await renumbered.evaluate(el => el.isConnected)).toBe(true);
+  expect(await focused.evaluate(el => el.isConnected && document.activeElement === el)).toBe(true);
   for (let i = 0; i < 2; i++) await rows.nth(0).getByRole('button', { name: 'Remove' }).click();
   await expect(rows).toHaveText(['No items']);
 
   await page.getByRole('button', { name: 'Hide hint' }).click();
   await expect(page.locator('p.hint')).toHaveCount(0);
+  // Another branch is built anew: shown again, the note is empty.
+  await page.getByRole('button', { name: 'Show hint' }).click();
+  await expect(note).toHaveValue('');
   // The scoped style reached the rows.
   expect(await page.locator('ul > li').first().evaluate(el => getComputedStyle(el).display)).toBe('grid');
 });

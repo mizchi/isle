@@ -142,8 +142,8 @@ function update(root, state, mod, touched, old) {
       const text = fn(s, p, k);
       if (text !== fn(old, p, k)) replace(start, end, [document.createTextNode(text)]);
     } else if (kind === 'i') {
-      const html = fn(s, p, k)[1];
-      if (html !== fn(old, p, k)[1]) replace(start, end, parse(html));
+      const [branch, html] = fn(s, p, k), [was, before] = fn(old, p, k);
+      if (html !== before) place(start.parentNode, start.nextSibling, end, branch === was ? patch(between(start, end), html) : parse(html));
     } else {
       rows(start, end, id, fn(old, p, k), fn(s, p, k));
     }
@@ -155,22 +155,60 @@ function update(root, state, mod, touched, old) {
   }
 }
 
-/** Keeps the DOM of each row whose key and HTML are unchanged, builds the others, and puts all in the new order. */
+/** Keeps the DOM of each row whose key stays, patched to its new HTML, builds the others, and puts all in the new order. */
 function rows(start, end, id, before, after) {
   const dom = [];
-  for (let node = start.nextSibling; node && node !== end; node = node.nextSibling) {
+  for (const node of between(start, end)) {
     if (node.nodeType === 8 && node.data === `(${id}`) dom.push([]);
     dom.at(-1)?.push(node);
   }
   if (dom.length !== before.length) return replace(start, end, parse(after.map(r => r[1]).join('')));
   const kept = new Map(before.map(([key, html], i) => [key, { html, nodes: dom[i] }]));
-  const next = after.map(([key, html]) => {
+  const next = after.flatMap(([key, html]) => {
     const row = kept.get(key);
-    if (row && row.html === html) { kept.delete(key); return row.nodes; }
-    return parse(html);
+    if (!row) return parse(html);
+    kept.delete(key);
+    return row.html === html ? row.nodes : patch(row.nodes, html);
   });
-  for (const row of kept.values()) for (const node of row.nodes) node.remove();
-  for (const nodes of next) end.before(...nodes);
+  place(start.parentNode, start.nextSibling, end, next);
+}
+
+const between = (start, end) => {
+  const nodes = [];
+  for (let node = start.nextSibling; node !== end; node = node.nextSibling) nodes.push(node);
+  return nodes;
+};
+
+// Puts the nodes from `at` up to `end` in this order, removing the rest; a node already in its place is not moved
+// (moving a focused element blurs it).
+function place(parent, at, end, nodes) {
+  const keep = new Set(nodes);
+  for (let node = at; node !== end;) { const next = node.nextSibling; if (!keep.has(node)) { if (node === at) at = next; node.remove(); } node = next; }
+  for (const node of nodes) {
+    if (node === at) at = at.nextSibling;
+    else parent.insertBefore(node, at);
+  }
+}
+
+// The same region (one branch, one row) with new HTML keeps its elements: their attributes and text change, so an
+// input keeps its focus and what was typed unless its value changes. (Not where it holds a region of its own: which
+// of its rows or branches a node was is not in the DOM, so that is built anew.)
+function patch(olds, html) {
+  return /<!--[[(]/.test(html.replace(/^<!--\(\d+-->/, '')) ? parse(html) : morph(olds, parse(html));
+}
+
+function morph(olds, news) {
+  return news.map((n, i) => {
+    const o = olds[i];
+    if (!o || o.nodeName !== n.nodeName || (o.nodeType === 1 && o.getAttribute('data-isle') !== n.getAttribute('data-isle'))) return n;
+    if (o.nodeType !== 1) { if (o.data !== n.data) o.data = n.data; return o; }
+    // (A client child's subtree is its own.)
+    if (o.hasAttribute('data-isle')) return o;
+    for (const { name } of [...o.attributes]) if (!n.hasAttribute(name)) setAttribute(o, name, null);
+    for (const { name, value } of n.attributes) if (o.getAttribute(name) !== value) setAttribute(o, name, value);
+    place(o, o.firstChild, null, morph([...o.childNodes], [...n.childNodes]));
+    return o;
+  });
 }
 
 function mark(root, state, id) {
