@@ -3,7 +3,7 @@ packages:
   - 'benchmarks/variants/*'
 allowBuilds:
   esbuild: true
-  'veriss@https://codeload.github.com/mizchi/veriss/tar.gz/406a916bef2a8a0ff4a2ff804ed2f373cb371d0c#path:packages/veriss': true
+  'veriss@https://codeload.github.com/mizchi/veriss/tar.gz/cf9c8d696f049570c2d3a66226a7920ab0f14f34#path:packages/veriss': true
   workerd: true
 minimumReleaseAgeExclude:
   - '@mizchi/vlmkit@0.24.0'
