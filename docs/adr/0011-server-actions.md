@@ -135,7 +135,7 @@ production 用に、`vite build` は client の出力（`dist`）の隣の `dist
 - policy の宣言（action ごとの guard など）と isle 側の session。全 action で同じ前置きが増えたら考える。
 - schema の宣言としての相関（sameAs など）。相関は `run` の中で `invalid()` を返す。
 - 子 component の中の input の検査。form の中に直接書いた input だけを見る。
-- JavaScript のない form のエラーのページで、field の名前でなく label を出すこと、文面を変えること、英語以外の言語。
+- JavaScript のない form のエラーのページの文面を変えること、英語以外の言語。
 
 ## 検証
 
@@ -157,3 +157,21 @@ production 用に、`vite build` は client の出力（`dist`）の隣の `dist
 - `test/actions-build.test.mjs`: build が `dist-server/actions.mjs` を出し、その id が HTML の form と一致し、`handle` が
   POST に答え、action の code が `dist` のどの file にもないこと。
 - `examples/newsletter` は veriss の build の gate で verified。
+
+## 追記: エラーのページで label を使う（2026-12-24）
+
+JavaScript のない form を検証で拒んだときのページで、field を名前ではなく form の label で示す。
+
+- compiler が、action を持つ form の中の field ごとに label を読む。順に、`aria-label`、field を囲む `<label>`、
+  field の id を `for` で指す `<label>`。静的な文字列だけを使い（label の中の field は除き、空白は 1 つにまとめる）、
+  式を含む label、`aria-labelledby`、同じ名前の field が違う label を持つ場合（radio や checkbox の組）は読まない。
+- 同じ action に post する form が複数あるときは、すべての form で同じ label の field だけを残す。どの form から来た
+  post かを server は区別しないので、form によって違う名前を出さないため。
+- build は `dist-server/actions.mjs` から `labels`（action の id ごと）を export し、`handle` に渡す。dev と preview の
+  server も同じ label を使う。自前の server は `createActionHandler(actions, { labels })` で渡す。
+- label を読めない field と、schema にない field（送られた名前）は、これまでどおり名前で示す。JSON の応答の `field`
+  は名前のまま。
+- 検証: `test/actions.test.mjs`（読む規則と、form によって違う label を捨てること）、`test/server.test.mjs`（label で
+  示し、未知の field は名前、escape すること）、`test/actions-build.test.mjs`（build の `labels` と `handle`）、
+  `test/action-context.test.mjs`（dev と preview）、`e2e/actions.spec.mjs`（JavaScript なしのページに `Email: …`）。
+  dev と preview で label を渡さない変更は、どちらも `test/action-context.test.mjs` で落ちる。

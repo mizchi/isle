@@ -24,7 +24,7 @@ const ask = async (base, headers = {}) => {
   return [r.status, await r.json()];
 };
 
-test('dev and preview give each action the context the plugin makes from the request', async () => {
+test('dev and preview give each action the context the plugin makes from the request, and the labels of its form', async () => {
   const outDir = join(mkdtempSync(join(tmpdir(), 'isle-context-')), 'dist');
   await build(config(outDir));
   for (const start of [() => createServer({ ...config(outDir), server: { port: 4396, strictPort: true } }).then(s => s.listen()), () => preview({ ...config(outDir), preview: { port: 4397, strictPort: true } })]) {
@@ -33,6 +33,10 @@ test('dev and preview give each action the context the plugin makes from the req
       const base = server.resolvedUrls.local[0];
       assert.deepEqual(await ask(base), [401, { ok: false, error: 'unauthenticated' }], base);
       assert.deepEqual(await ask(base, { 'x-user': 'ada' }), [200, { ok: true, value: 'ada: hi' }], base);
+      // The page a refused post without JavaScript gets names the field by the label its form gives it.
+      const path = /action="([^"]+)"/.exec(await (await fetch(base)).text())[1];
+      const refused = await fetch(new URL(path, base), { method: 'POST', body: new FormData(), headers: { accept: 'text/html' } });
+      assert.match(await refused.text(), /<li>Note: is required<\/li>/, base);
     } finally {
       await (server.close ? server.close() : server.httpServer.close());
     }

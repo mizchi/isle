@@ -32,7 +32,7 @@ export interface Action<S extends Schema, R> {
 export function action<const S extends Schema, R>(schema: S, run: (input: Infer<S>, context: ActionContext & { request: Request }) => Promise<R | Denied | Invalid> | R | Denied | Invalid): Action<S, R>;
 export function isAction(value: unknown): boolean;
 export function decode<S extends Schema>(schema: S, form: FormData): { ok: true; value: Infer<S> } | { ok: false; issues: Issue[] };
-export function handleAction(request: Request, found: Action<Schema, unknown> | undefined, context?: ActionContext | ((request: Request) => ActionContext | Promise<ActionContext>)): Promise<Response>;
+export function handleAction(request: Request, found: Action<Schema, unknown> | undefined, context?: ActionContext | ((request: Request) => ActionContext | Promise<ActionContext>), labels?: Record<string, string>): Promise<Response>;
 export const ACTION_PATH: '/__isle/action/';
 /** Answers a post to `ACTION_PATH<id>` with the action of that id; `undefined` for any other path. */
-export function createActionHandler(actions: Record<string, Action<any, unknown>>, options?: { context?: (request: Request) => ActionContext | Promise<ActionContext> }): (request: Request) => Promise<Response | undefined>;
+export function createActionHandler(actions: Record<string, Action<any, unknown>>, options?: { context?: (request: Request) => ActionContext | Promise<ActionContext>; labels?: Record<string, Record<string, string>> }): (request: Request) => Promise<Response | undefined>;

@@ -27,6 +27,13 @@ test('a build emits the actions as a server module beside the client output, whi
   assert.equal(response.status, 200);
   assert.equal((await response.json()).value.email, 'g@h.example');
   assert.equal(await handle(new Request('http://127.0.0.1/', { method: 'POST', body })), undefined);
+  // The labels the form gives go with it: the page a refused post without JavaScript gets names the field by its label.
+  const { labels } = await import(pathToFileURL(server).href);
+  assert.deepEqual(labels, { [id]: { email: 'Email', weekly: 'Weekly digest' } });
+  const refused = new FormData();
+  refused.append('email', 'nope');
+  const page = await handle(new Request(`http://127.0.0.1/__isle/action/${id}`, { method: 'POST', body: refused, headers: { accept: 'text/html' } }));
+  assert.match(await page.text(), /<li>Email: must be an email address<\/li>/);
   // The action's code is in the server module only.
   assert.match(readFileSync(server, 'utf8'), /subscribers\.push\(email\)/);
   assert.deepEqual(files(join(out, 'dist')).filter(f => /subscribers/.test(readFileSync(f, 'utf8'))), []);

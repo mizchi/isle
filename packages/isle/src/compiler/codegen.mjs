@@ -60,6 +60,65 @@ export function jsxText(value) {
  * @typedef {{ components: Map<string, import('./component.mjs').Component>, resumable: (name: string) => boolean,
  *   pure: (name: string) => boolean }} World what the generator knows of the module's other components
  */
+const FIELDS = new Set(['input', 'select', 'textarea']);
+const literalOf = (node, name) => {
+  const v = node.openingElement.attributes.find(a => a.type === 'JSXAttribute' && a.name.type === 'JSXIdentifier' && a.name.name === name)?.value;
+  return v?.type === 'Literal' || v?.type === 'StringLiteral' ? String(v.value) : undefined;
+};
+const tagOf = node => (node.openingElement.name.type === 'JSXIdentifier' ? node.openingElement.name.name : '');
+
+// The text of a label: static text only, the fields in it left out.
+function labelText(node) {
+  let out = '';
+  for (const c of node.children) {
+    if (c.type === 'JSXText') out += jsxText(c.value);
+    else if (c.type === 'JSXElement' && /^[a-z]/.test(tagOf(c))) {
+      if (FIELDS.has(tagOf(c))) continue;
+      const text = labelText(c);
+      if (text === null) return null;
+      out += text;
+    } else return null;
+  }
+  return out;
+}
+
+/**
+ * The label each named field of a form has: its aria-label, the label around it, or the label naming its id, from
+ * static text only. A field with none (or aria-labelledby, or a name two of its fields share with different labels)
+ * is left out: the page a refused post gets names it by its name.
+ */
+export function formLabels(form) {
+  const fields = [], byId = new Map();
+  const walk = (node, label) => {
+    for (const c of node.children ?? []) {
+      if (c.type === 'JSXFragment') { walk(c, label); continue; }
+      if (c.type !== 'JSXElement') continue;
+      const tag = tagOf(c);
+      if (tag === 'label' && literalOf(c, 'for') !== undefined) byId.set(literalOf(c, 'for'), byId.has(literalOf(c, 'for')) ? null : c);
+      if (FIELDS.has(tag)) fields.push({ node: c, label });
+      walk(c, tag === 'label' ? c : label);
+    }
+  };
+  walk(form, null);
+  const found = new Map();
+  for (const { node, label } of fields) {
+    const name = literalOf(node, 'name');
+    if (name === undefined) continue;
+    const id = literalOf(node, 'id'), named = id === undefined ? undefined : byId.get(id);
+    const from = literalOf(node, 'aria-labelledby') !== undefined || node.openingElement.attributes.some(a => a.type === 'JSXAttribute' && a.name.name === 'aria-labelledby') ? null
+      : literalOf(node, 'aria-label') ?? (label ? labelText(label) : named ? labelText(named) : null);
+    const text = from?.replace(/\s+/g, ' ').trim() || null;
+    found.set(name, found.has(name) && found.get(name) !== text ? null : text);
+  }
+  return Object.fromEntries([...found].filter(([, text]) => text));
+}
+
+/** The labels every form posting to one action gives alike: a field another form labels otherwise, or lacks, is left out. */
+export function commonLabels(list) {
+  if (!list.length) return {};
+  return Object.fromEntries(Object.entries(list[0]).filter(([name, text]) => list.every(labels => labels[name] === text)));
+}
+
 export function generateComponent(component, source, options, diagnostics, world) {
   const fail = (node, code, message) => diagnostics.push(diagnostic(source, node, code, message));
   const { env } = component;
@@ -329,6 +388,7 @@ export function generateComponent(component, source, options, diagnostics, world
   // starts, and puts what it renders there, or @catch where it throws. The block's declarations may await. When a
   // handler changes a track it reads, the browser shows @pending again and runs the block again.
   const asyncRegions = [];
+  const labelled = [];
   // The region attributes (data-isle-reload="keep", data-isle-load="visible"), and whether the element holding one
   // holds a @try with @pending.
   const REGION_ATTRIBUTES = {
@@ -448,6 +508,7 @@ export function generateComponent(component, source, options, diagnostics, world
         const schema = options.actionSchema?.(actionBinding);
         if (schema === null) fail(attr, 'E_ISLE_ACTION_SCHEMA', `The schema of \`${actionBinding.imported}\` is not read: write it in ${actionBinding.from} as \`export const ${actionBinding.imported} = action({ … }, run)\`, its fields object literals (or consts of them) of literal values.`);
         if (schema) form = { schema, action: actionBinding.imported };
+        labelled.push({ from: actionBinding.from, name: actionBinding.imported, labels: formLabels(node) });
         continue;
       }
       const isClass = name === 'class' && hash;
@@ -722,7 +783,7 @@ export function generateComponent(component, source, options, diagnostics, world
       ? { states: states.map(s => s.name), props: clientRefs.wholeProps ? ['*'] : [...clientRefs.props], consts: [...clientRefs.consts] }
       : null,
   };
-  return { server, client, handlers, styles, explain, clientImports: clientRefs.imports, clientComponents: clientRefs.components, imports: allImports };
+  return { server, client, handlers, styles, explain, labelled, clientImports: clientRefs.imports, clientComponents: clientRefs.components, imports: allImports };
 }
 
 /** Whether an await is in the node, outside the functions in it. */

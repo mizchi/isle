@@ -11,6 +11,7 @@ import { Readable } from 'node:stream';
 import { readFile } from 'node:fs/promises';
 import { build as viteBuild, runnerImport } from 'vite';
 import { compileModules, formatDiagnostics, resumableIn } from './compiler/graph.mjs';
+import { commonLabels } from './compiler/codegen.mjs';
 import { CAPTURE } from './runtime/loader.mjs';
 import { ACTION_PATH, createActionHandler, handleAction } from './server.mjs';
 
@@ -86,7 +87,15 @@ export function isle(options) {
     return resumed.map(r => ({ ...r, handlers: modules.get(r.file).result.handlers[r.name] }));
   };
   const eventsOf = modules => [...new Set(resumedOf(modules).flatMap(r => r.handlers.map(h => h.event).filter(Boolean)))];
-  const actionsOf = modules => [...modules].flatMap(([file, m]) => m.result.actions.map(a => ({ id: a.id, file: resolvePath(dirname(file), a.from), name: a.name })));
+  const actionsOf = modules => {
+    const found = new Map();
+    for (const [file, m] of modules) for (const a of m.result.actions) {
+      const known = found.get(a.id) ?? { id: a.id, file: resolvePath(dirname(file), a.from), name: a.name, forms: [] };
+      if (a.labels) known.forms.push(a.labels);
+      found.set(a.id, known);
+    }
+    return [...found.values()].map(({ forms, ...a }) => ({ ...a, labels: commonLabels(forms) }));
+  };
   const middleware = handler => async (req, res, next) => {
     if (!req.url?.startsWith(ACTION_PATH)) return next();
     try {
@@ -104,7 +113,8 @@ export function isle(options) {
   const actionsModule = modules => {
     const found = actionsOf(modules);
     return `import{createActionHandler}from${JSON.stringify(SERVER)};${found.map((a, i) => `import{${a.name === 'default' ? 'default' : a.name} as a${i}}from${JSON.stringify(a.file)};`).join('')}`
-      + `export const actions={${found.map((a, i) => `${JSON.stringify(a.id)}:a${i}`).join(',')}};export const handle=createActionHandler(actions);`;
+      + `export const actions={${found.map((a, i) => `${JSON.stringify(a.id)}:a${i}`).join(',')}};`
+      + `export const labels=${JSON.stringify(Object.fromEntries(found.map(a => [a.id, a.labels])))};export const handle=createActionHandler(actions,{labels});`;
   };
 
   const cssOf = modules => [...modules.values()].map(m => m.result.css).filter(Boolean).join('\n');
@@ -142,7 +152,7 @@ export function isle(options) {
       s.middlewares.use(middleware(async request => {
         const id = decodeURIComponent(new URL(request.url).pathname.slice(ACTION_PATH.length));
         const found = actionsOf(await graph(entry)).find(a => a.id === id);
-        return handleAction(request, found ? (await s.ssrLoadModule(found.file))[found.name] : undefined, actionContext);
+        return handleAction(request, found ? (await s.ssrLoadModule(found.file))[found.name] : undefined, actionContext, found?.labels);
       }));
     },
     configurePreviewServer(s) {
@@ -150,7 +160,8 @@ export function isle(options) {
       let handle;
       s.middlewares.use(middleware(async request => {
         if (!existsSync(file)) return undefined;
-        handle ??= createActionHandler((await import(pathToFileURL(file).href)).actions, { context: actionContext });
+        const { actions, labels } = await import(pathToFileURL(file).href);
+        handle ??= createActionHandler(actions, { context: actionContext, labels });
         return handle(request);
       }));
     },

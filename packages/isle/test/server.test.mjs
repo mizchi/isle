@@ -228,3 +228,16 @@ test('an action made by another instance of isle/server is answered with its pat
   assert.deepEqual(await answer([['code', 'ABC'], ['tags', 'a']]), { ok: true, value: { code: 'ABC', tags: ['a'] } });
   assert.deepEqual(await answer([['code', 'abc'], ['tags', 'A']]), { ok: false, issues: [{ field: 'code', code: 'pattern' }, { field: 'tags', code: 'pattern' }] });
 });
+
+test('the page names a field by the label its form gives it, and an unknown field by its name', async () => {
+  const html = { accept: 'text/html', referer: 'http://site.example/signup' };
+  const page = await handleAction(post(form([['email', 'ab'], ['age', '18'], ['code', 'ABC'], ['x', '1']]), html), signup, {}, { email: 'Email address', x: 'Not a field' });
+  assert.deepEqual([...(await page.text()).matchAll(/<li>(.*?)<\/li>/g)].map(m => m[1]), [
+    'x: is not a field of this form',
+    'Email address: must be at least 3 characters',
+    'Email address: must be an email address',
+  ]);
+  const handle = createActionHandler({ x: signup }, { labels: { x: { email: '<b>Email</b>' } } });
+  const listed = await (await handle(post(form([['email', 'ab'], ['age', '18'], ['code', 'ABC']]), html))).text();
+  assert.match(listed, /<li>&lt;b&gt;Email&lt;\/b&gt;: must be at least 3 characters<\/li>/);
+});

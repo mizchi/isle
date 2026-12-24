@@ -5,7 +5,7 @@ import { dirname, resolve as resolvePath } from 'node:path';
 import { transformSync } from 'oxc-transform';
 import { analyzeTsrx, parseModule } from '@tsrx/core';
 import { readModule } from './component.mjs';
-import { generateComponent, HELPERS, SERVER_HELPERS } from './codegen.mjs';
+import { commonLabels, generateComponent, HELPERS, SERVER_HELPERS } from './codegen.mjs';
 import { diagnostic, parseDiagnostic } from './diagnostics.mjs';
 
 /**
@@ -32,7 +32,8 @@ import { diagnostic, parseDiagnostic } from './diagnostics.mjs';
  *   pure: Record<string, string>,
  *   components: Record<string, ComponentSummary>,
  *   imports: Record<string, { from: string, name: string }>,
- *   actions: { from: string, name: string, id: string }[],
+ *   actions: { from: string, name: string, id: string, labels?: Record<string, string> }[], (labels: where a form posts to
+ *     the action, the labels every such form gives its fields alike)
  *   explain: any[],
  *   ast: any,
  * }} CompileResult
@@ -133,7 +134,10 @@ export function compile(source, filename, options = {}) {
   }
   return {
     diagnostics, server, client, handlers, ast, pure, components: summaries,
-    actions: [...new Map(userImports.filter(i => i.server).flatMap(i => i.names.map(n => actionOf(i.from, n.imported ?? 'default'))).map(a => [a.id, a])).values()],
+    actions: [...new Map(userImports.filter(i => i.server).flatMap(i => i.names.map(n => actionOf(i.from, n.imported ?? 'default'))).map(a => [a.id, a])).values()].map(a => {
+      const forms = generated.flatMap(g => g.out.labelled).filter(l => actionOf(l.from, l.name).id === a.id);
+      return forms.length ? { ...a, labels: commonLabels(forms.map(l => l.labels)) } : a;
+    }),
     imports: Object.fromEntries([...imported].map(([local, f]) => [local, { from: f.from, name: f.name }])),
     css: generated.flatMap(g => g.out.styles).join('\n'),
     explain: generated.map(g => g.out.explain),

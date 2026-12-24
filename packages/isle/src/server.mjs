@@ -158,9 +158,11 @@ function holds(code, rule, v) {
  * @param {Request} request
  * @param {ReturnType<typeof action> | undefined} found
  * @param {object | ((request: Request) => object | Promise<object>)} [context] what the action gets beside the request
+ * @param {Record<string, string>} [labels] the label each field has in the form, by field: the page a post without
+ *   JavaScript gets names a field by it
  * @returns {Promise<Response>}
  */
-export async function handleAction(request, found, context = {}) {
+export async function handleAction(request, found, context = {}, labels = {}) {
   const json = (status, body) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
   if (request.method !== 'POST') return new Response(null, { status: 405, headers: { allow: 'POST' } });
   const origin = new URL(request.url).origin, from = request.headers.get('origin');
@@ -172,7 +174,7 @@ export async function handleAction(request, found, context = {}) {
   const html = (status, title, lines) => new Response(page(title, lines, backTo(request)), { status, headers: { 'content-type': 'text/html; charset=utf-8' } });
   const refuse = (issues, sentences) => {
     if (wantsJson) return json(422, { ok: false, issues });
-    if (accept.includes('text/html')) return html(422, 'Check the form', issues.map((i, n) => `${i.field}: ${sentences[n]}`));
+    if (accept.includes('text/html')) return html(422, 'Check the form', issues.map((i, n) => `${Object.hasOwn(found.schema, i.field) && Object.hasOwn(labels, i.field) ? labels[i.field] : i.field}: ${sentences[n]}`));
     return new Response(issues.map(i => `${i.field}: ${i.code}`).join('\n'), { status: 422, headers: { 'content-type': 'text/plain; charset=utf-8' } });
   };
   const input = decode(found.schema, form);
@@ -237,7 +239,8 @@ export const ACTION_PATH = '/__isle/action/';
  * for any other path, so a server goes on to its other routes.
  * @param {Record<string, ReturnType<typeof action>>} actions
  * @param {{ context?: (request: Request) => object | Promise<object> }} [options] context: what each action gets beside
- *   the request (the user a session names, say), made per request
+ *   the request (the user a session names, say), made per request; labels: the label of each field, by action id and
+ *   field (the build emits them beside the actions)
  * @returns {(request: Request) => Promise<Response | undefined>}
  */
 export function createActionHandler(actions, options = {}) {
@@ -246,6 +249,6 @@ export function createActionHandler(actions, options = {}) {
     if (!pathname.startsWith(ACTION_PATH)) return undefined;
     let id;
     try { id = decodeURIComponent(pathname.slice(ACTION_PATH.length)); } catch { return new Response(null, { status: 404 }); }
-    return handleAction(request, Object.hasOwn(actions, id) ? actions[id] : undefined, options.context);
+    return handleAction(request, Object.hasOwn(actions, id) ? actions[id] : undefined, options.context, Object.hasOwn(options.labels ?? {}, id) ? options.labels[id] : {});
   };
 }

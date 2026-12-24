@@ -79,7 +79,7 @@ test('without JavaScript, an input the server refuses gets a page that says what
   const [response] = await Promise.all([page.waitForResponse(r => r.url().includes('/__isle/action/')), page.getByRole('button', { name: 'Subscribe' }).click()]);
   expect(response.status()).toBe(422);
   await expect(page.getByRole('heading', { name: 'Check the form' })).toBeVisible();
-  await expect(page.getByRole('listitem')).toHaveText(['email: must be at most 120 characters']);
+  await expect(page.getByRole('listitem')).toHaveText(['Email: must be at most 120 characters']);
   await page.getByRole('link', { name: 'Back to the form' }).click();
   await expect(page).toHaveURL(URL);
   await expect(page.getByRole('button', { name: 'Subscribe' })).toBeVisible();
